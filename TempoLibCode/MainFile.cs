@@ -93,10 +93,10 @@ public static class HarmonyPatchAllPatch
 
         Type stateMachine = method.StateMachineType();
 
-        MethodInfo? prefix = type.GetDeclaredMethods().FirstOrDefault(m =>
+        MethodInfo? prefix = type.GetDeclaredMethods().SingleOrDefault(m =>
             m.Name == "PrefixAsync" || m.GetCustomAttribute<TempoPrefixAsync>() is not null);
 
-        MethodInfo? postfix = type.GetDeclaredMethods().FirstOrDefault(m =>
+        MethodInfo? postfix = type.GetDeclaredMethods().SingleOrDefault(m =>
             m.Name == "PostfixAsync" || m.GetCustomAttribute<TempoPostfixAsync>() is not null);
 
         TempoInfo tempo = new(method, stateMachine, returnType, prefix, postfix);
@@ -106,10 +106,6 @@ public static class HarmonyPatchAllPatch
 
 public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnType, MethodInfo? Prefix = null, MethodInfo? Postfix = null)
 {
-    private static Dictionary<MethodInfo, List<Func<Task>>> Postfixes { get; } = [];
-
-    private static Harmony _harmony = new Harmony("Tempo-Patches");
-
     internal static bool IsTaskReturningMethod(MethodInfo method, Type returnType)
     {
         return (method.ReturnType == returnType && returnType.IsAssignableTo(typeof(Task))) || method.ReturnType == typeof(Task);
@@ -123,6 +119,10 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
             {
                 throw new InvalidOperationException("Prefix must return either a Task");
             }
+
+            var parameters = Prefix.GetParameters();
+
+            
         }
 
         if (Postfix is not null)
@@ -131,8 +131,6 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
             {
                 throw new InvalidOperationException("Postfix must return either a Task");
             }
-
-            
         }
     }
 

@@ -13,12 +13,15 @@ public class TempoPatchAttribute : Attribute
 
     public TempoPatchAttribute(Type type, string name)
     {
-
+        TargetType = type;
+        MethodName = name;
     }
 
     public TempoPatchAttribute(Type type, string name, params Type[] argumentTypes)
     {
-
+        TargetType = type;
+        MethodName = name;
+        ArgumentTypes = argumentTypes;
     }
 }
 
