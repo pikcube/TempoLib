@@ -216,18 +216,18 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
             }
         }
 
-        if (TempoPrefixAwaiter.ContainsKey(state))
+        if (!TempoPrefixAwaiter.Remove(state, out TaskAwaiter<bool> awaiter2))
         {
-            TaskAwaiter<bool> awaiter = TempoPrefixAwaiter[state];
-            TempoPrefixAwaiter.Remove(state);
-            bool result = awaiter.GetResult();
-            if (!result)
-            {
-                throw new NotImplementedException("todo: Add a way to set the result of the task");
-            }
-
-            stateField.SetValue(__instance, -1);
+            return true;
         }
+
+        bool result = awaiter2.GetResult();
+        if (!result)
+        {
+            throw new NotImplementedException("todo: Add a way to set the result of the task");
+        }
+
+        stateField.SetValue(__instance, -1);
 
         return true;
     }
