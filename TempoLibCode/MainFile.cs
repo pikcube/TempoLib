@@ -1,9 +1,10 @@
+using System.Data;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BaseLib.Extensions;
-using HttpClient = Godot.HttpClient;
 
 namespace TempoLib.TempoLibCode;
 
@@ -14,17 +15,12 @@ public partial class MainFile : Node
     public const string ModId = "TempoLib"; //At the moment, this is used only for the Logger and harmony names.
 
     public static MegaCrit.Sts2.Core.Logging.Logger Logger { get; } = new(ModId, MegaCrit.Sts2.Core.Logging.LogType.Generic);
+    public static Harmony HarmonyInstance { get; } = new(ModId);
 
     public static void Initialize()
     {
-        var assembly = Assembly.GetExecutingAssembly();
-
-        //If you want to use scripts defined in your mod for Godot scenes, uncomment the following line.
-        //Godot.Bridge.ScriptManagerBridge.LookupScriptsInAssembly(assembly);
-
-        Harmony harmony = new(ModId);
-
-        harmony.PatchAll(assembly);
+        Assembly assembly = Assembly.GetExecutingAssembly();
+        HarmonyInstance.PatchAll(assembly);
     }
 }
 
@@ -53,12 +49,7 @@ public static class HarmonyPatchAllPatch
 
         if (tpa.TargetType is not null && tpa.MethodName is not null)
         {
-            MethodInfo method = AccessTools.DeclaredMethod(tpa.TargetType, tpa.MethodName, tpa.ArgumentTypes);
-            if (method is null)
-            {
-                throw new Exception("Method not found on type");
-            }
-
+            MethodInfo method = AccessTools.DeclaredMethod(tpa.TargetType, tpa.MethodName, tpa.ArgumentTypes) ?? throw new Exception("Method not found on type");
             TempoInfo tempo = GenerateTempoInfo(type, method);
 
             methods.Add(tempo);
@@ -106,6 +97,10 @@ public static class HarmonyPatchAllPatch
 
 public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnType, MethodInfo? Prefix = null, MethodInfo? Postfix = null)
 {
+    public static Harmony TempoHarmony { get; } = MainFile.HarmonyInstance;
+
+    private static Dictionary<Type, List<PrefixDelegate>> PrefixMethods { get; } = [];
+
     internal static bool IsTaskReturningMethod(MethodInfo method, Type returnType)
     {
         return (method.ReturnType == returnType && returnType.IsAssignableTo(typeof(Task))) || method.ReturnType == typeof(Task);
@@ -115,23 +110,157 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
     {
         if (Prefix is not null)
         {
-            if (!IsTaskReturningMethod(Prefix, ReturnType))
-            {
-                throw new InvalidOperationException("Prefix must return either a Task");
-            }
-
-            var parameters = Prefix.GetParameters();
-
-            
+            PatchPrefix();
         }
 
         if (Postfix is not null)
         {
-            if (!IsTaskReturningMethod(Postfix, ReturnType))
-            {
-                throw new InvalidOperationException("Postfix must return either a Task");
-            }
+            PatchPostfix();
         }
     }
 
+    private void PatchPrefix()
+    {
+        CreateHarmonyPatchIfNecessary();
+        PrefixMethods[StateMachine].Add(GeneratePrefixDelegate());
+    }
+
+    private PrefixDelegate GeneratePrefixDelegate()
+    {
+        if (Prefix is null)
+        {
+            throw new InvalidOperationException("Prefix can't be null when generating delegate");
+        }
+
+        if (Prefix.ReturnType == typeof(Task<bool>))
+        {
+            return (Func<object, Task<bool>>)Generate<Task<bool>>;
+        }
+
+        return (Func<object, Task>)Generate<Task>;
+    }
+
+    private T Generate<T>(object stateMachine)
+    {
+        if (Prefix is null)
+        {
+            throw new InvalidOperationException("Prefix can't be null when generating delegate");
+        }
+
+        FieldInfo thisField = AccessTools.DeclaredField(stateMachine.GetType(), "<>4__this");
+
+        List<object?> arguments = [];
+        foreach (ParameterInfo parameterInfo in Prefix.GetParameters())
+        {
+            if (parameterInfo.Name == "__instance")
+            {
+                arguments.Add(thisField.GetValue(stateMachine));
+                continue;
+            }
+
+            FieldInfo? fieldOnStateMachine = AccessTools.GetDeclaredFields(stateMachine.GetType())
+                .FirstOrDefault(fi => fi.Name != parameterInfo.Name);
+
+            if (fieldOnStateMachine is not null)
+            {
+                arguments.Add(fieldOnStateMachine.GetValue(stateMachine));
+                continue;
+            }
+
+            if (parameterInfo.Name?.StartsWith("___") is not true)
+            {
+                throw new Exception("Could not find parameter to inject");
+            }
+
+            arguments.Add(AccessTools.DeclaredField(thisField.GetValue(stateMachine)?.GetType(), parameterInfo.Name[3..]).GetValue(thisField.GetValue(stateMachine)));
+        }
+
+        return (T?)Prefix.Invoke(stateMachine, [.. arguments]) ?? throw new Exception("Method did not return a task");
+    }
+
+    private void CreateHarmonyPatchIfNecessary()
+    {
+        if (PrefixMethods.ContainsKey(StateMachine))
+        {
+            return;
+        }
+
+        PrefixMethods[StateMachine] = [];
+
+        TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(TempoPrefixWrapper));
+    }
+
+    private void PatchPostfix()
+    {
+        
+    }
+
+    public static Dictionary<int, TaskAwaiter<bool>> TempoPrefixAwaiter { get; } = [];
+
+    public static bool TempoPrefixWrapper(object __instance)
+    {
+        FieldInfo stateField = AccessTools.DeclaredField(__instance.GetType(), "<>1__state");
+        int state = (int)(stateField.GetValue(__instance) ?? throw new Exception("Could not find state"));
+        if (state == -1)
+        {
+            state = CheckOutState();
+            TaskAwaiter<bool> awaiter = TempoPrefixWrapperAsync(__instance).GetAwaiter();
+            TempoPrefixAwaiter[state] = awaiter;
+            if (!awaiter.IsCompleted)
+            {
+                stateField.SetValue(__instance, state);
+                AsyncTaskMethodBuilder builder = (AsyncTaskMethodBuilder?)AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").GetValue(__instance) ?? throw new NoNullAllowedException();
+                IAsyncStateMachine stateMachine = (IAsyncStateMachine)__instance;
+                builder.AwaitUnsafeOnCompleted(ref awaiter, ref stateMachine);
+                return false;
+            }
+        }
+
+        if (TempoPrefixAwaiter.ContainsKey(state))
+        {
+            TaskAwaiter<bool> awaiter = TempoPrefixAwaiter[state];
+            TempoPrefixAwaiter.Remove(state);
+            bool result = awaiter.GetResult();
+            if (!result)
+            {
+                throw new NotImplementedException("todo: Add a way to set the result of the task");
+            }
+
+            stateField.SetValue(__instance, -1);
+        }
+
+        return true;
+    }
+
+    private static int CheckOutState()
+    {
+        lock (TempoPrefixAwaiter)
+        {
+            int n;
+            for (n = -10; TempoPrefixAwaiter.ContainsKey(n); --n) ;
+            TempoPrefixAwaiter[n] = new TaskAwaiter<bool>();
+            return n;
+        }
+    }
+
+    public static async Task<bool> TempoPrefixWrapperAsync(object __instance)
+    {
+        bool isCancelled = true;
+        foreach (PrefixDelegate prefixDelegate in PrefixMethods[__instance.GetType()])
+        {
+            switch (prefixDelegate)
+            {
+                case Func<object, Task<bool>> func:
+                    isCancelled = isCancelled && await func(__instance);
+                    break;
+                case Func<object, Task> func1:
+                    await func1(__instance);
+                    break;
+            }
+        }
+
+        return isCancelled;
+    }
 }
+
+public readonly union PrefixDelegate(Func<object, Task<bool>>, Func<object, Task>);
