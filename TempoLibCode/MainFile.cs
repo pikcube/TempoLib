@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
@@ -132,9 +133,9 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
             throw new InvalidOperationException("Prefix can't be null when generating delegate");
         }
 
-        if (Prefix.ReturnType == typeof(Task<bool>))
+        if (Prefix.ReturnType == typeof(Task<TempoReturn>))
         {
-            return (Func<object, Task<bool>>)Generate<Task<bool>>;
+            return (Func<object, Task<TempoReturn>>)Generate<Task<TempoReturn>>;
         }
 
         return (Func<object, Task>)Generate<Task>;
@@ -187,7 +188,17 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
 
         PrefixMethods[StateMachine] = [];
 
-        TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(TempoPrefixWrapper));
+        if (TargetMethod.ReturnType == typeof(Task))
+        {
+            TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(TempoPrefixWrapperVoid));
+            return;
+        }
+
+        Type[] generics = TargetMethod.ReturnType.GetGenericArguments();
+        MethodInfo method = AccessTools.DeclaredMethod(typeof(TempoInfo), nameof(TempoPrefixWrapperValue))
+            .MakeGenericMethod(generics);
+
+        TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(method));
     }
 
     private void PatchPostfix()
@@ -195,16 +206,16 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
         
     }
 
-    public static Dictionary<int, TaskAwaiter<bool>> TempoPrefixAwaiter { get; } = [];
+    public static Dictionary<int, TaskAwaiter<TempoReturn>> TempoPrefixAwaiter { get; } = [];
 
-    public static bool TempoPrefixWrapper(object __instance)
+    public static bool TempoPrefixWrapperVoid(object __instance)
     {
         FieldInfo stateField = AccessTools.DeclaredField(__instance.GetType(), "<>1__state");
         int state = (int)(stateField.GetValue(__instance) ?? throw new Exception("Could not find state"));
         if (state == -1)
         {
             state = CheckOutState();
-            TaskAwaiter<bool> awaiter = TempoPrefixWrapperAsync(__instance).GetAwaiter();
+            TaskAwaiter<TempoReturn> awaiter = TempoPrefixWrapperAsync(__instance).GetAwaiter();
             TempoPrefixAwaiter[state] = awaiter;
             if (!awaiter.IsCompleted)
             {
@@ -216,15 +227,56 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
             }
         }
 
-        if (!TempoPrefixAwaiter.Remove(state, out TaskAwaiter<bool> awaiter2))
+        if (!TempoPrefixAwaiter.Remove(state, out TaskAwaiter<TempoReturn> awaiter2))
         {
             return true;
         }
 
-        bool result = awaiter2.GetResult();
-        if (!result)
+        TempoReturn result = awaiter2.GetResult();
+        if (!result.IsContinuation)
         {
-            throw new NotImplementedException("todo: Add a way to set the result of the task");
+            stateField.SetValue(__instance, -2);
+            AsyncTaskMethodBuilder builder = (AsyncTaskMethodBuilder?)AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").GetValue(__instance) ?? throw new NoNullAllowedException();
+            builder.SetResult();
+            return false;
+        }
+
+        stateField.SetValue(__instance, -1);
+
+        return true;
+    }
+
+    public static bool TempoPrefixWrapperValue<T>(object __instance)
+    {
+        FieldInfo stateField = AccessTools.DeclaredField(__instance.GetType(), "<>1__state");
+        int state = (int)(stateField.GetValue(__instance) ?? throw new Exception("Could not find state"));
+        if (state == -1)
+        {
+            state = CheckOutState();
+            TaskAwaiter<TempoReturn> awaiter = TempoPrefixWrapperAsync(__instance).GetAwaiter();
+            TempoPrefixAwaiter[state] = awaiter;
+            if (!awaiter.IsCompleted)
+            {
+                stateField.SetValue(__instance, state);
+                AsyncTaskMethodBuilder<T> builder = (AsyncTaskMethodBuilder<T>?)AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").GetValue(__instance) ?? throw new NoNullAllowedException();
+                IAsyncStateMachine stateMachine = (IAsyncStateMachine)__instance;
+                builder.AwaitUnsafeOnCompleted(ref awaiter, ref stateMachine);
+                return false;
+            }
+        }
+
+        if (!TempoPrefixAwaiter.Remove(state, out TaskAwaiter<TempoReturn> awaiter2))
+        {
+            return true;
+        }
+
+        TempoReturn result = awaiter2.GetResult();
+        if (!result.IsContinuation)
+        {
+            stateField.SetValue(__instance, -2);
+            AsyncTaskMethodBuilder<T> builder = (AsyncTaskMethodBuilder<T>?)AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").GetValue(__instance) ?? throw new NoNullAllowedException();
+            builder.SetResult((T?)result.Value!);
+            return false;
         }
 
         stateField.SetValue(__instance, -1);
@@ -237,21 +289,26 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
         lock (TempoPrefixAwaiter)
         {
             int n;
-            for (n = -10; TempoPrefixAwaiter.ContainsKey(n); --n) ;
-            TempoPrefixAwaiter[n] = new TaskAwaiter<bool>();
+            for (n = -10; TempoPrefixAwaiter.ContainsKey(n); --n)
+            {
+            }
+            TempoPrefixAwaiter[n] = new TaskAwaiter<TempoReturn>();
             return n;
         }
     }
 
-    public static async Task<bool> TempoPrefixWrapperAsync(object __instance)
+    public static async Task<TempoReturn> TempoPrefixWrapperAsync(object __instance)
     {
-        bool isCancelled = true;
+        TempoReturn isContinue = TempoReturn.Continue();
         foreach (PrefixDelegate prefixDelegate in PrefixMethods[__instance.GetType()])
         {
             switch (prefixDelegate)
             {
-                case Func<object, Task<bool>> func:
-                    isCancelled = isCancelled && await func(__instance);
+                case Func<object, Task<TempoReturn>> func:
+                    if (isContinue.IsContinuation)
+                    {
+                        isContinue = await func(__instance);
+                    }
                     break;
                 case Func<object, Task> func1:
                     await func1(__instance);
@@ -259,8 +316,38 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
             }
         }
 
-        return isCancelled;
+        return isContinue;
     }
 }
 
-public readonly union PrefixDelegate(Func<object, Task<bool>>, Func<object, Task>);
+public readonly union PrefixDelegate(Func<object, Task<TempoReturn>>, Func<object, Task>);
+
+public readonly struct TempoReturn
+{
+    public bool IsContinuation => Value is null;
+
+    public required object? Value { get; init; }
+
+    public static TempoReturn Continue()
+    {
+        return new TempoReturn(null);
+    }
+
+    public static TempoReturn Return()
+    {
+        return new TempoReturn(0);
+    }
+
+    public static TempoReturn Return<T>(T value)
+    {
+        return new TempoReturn(value);
+    }
+
+    [SetsRequiredMembers]
+    private TempoReturn(object? value)
+    {
+        Value = value;
+    }
+
+    //public static implicit operator bool(TempoReturn tr) => tr.IsContinuation;
+}
