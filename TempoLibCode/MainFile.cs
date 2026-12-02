@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Modding;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BaseLib.Extensions;
+using MegaCrit.Sts2.Core.Logging;
 
 namespace TempoLib.TempoLibCode;
 
@@ -15,11 +16,16 @@ public partial class MainFile : Node
 {
     public const string ModId = "TempoLib"; //At the moment, this is used only for the Logger and harmony names.
 
-    public static MegaCrit.Sts2.Core.Logging.Logger Logger { get; } = new(ModId, MegaCrit.Sts2.Core.Logging.LogType.Generic);
+    public static MegaCrit.Sts2.Core.Logging.Logger Logger { get; } = new(ModId, LogType.Generic);
     public static Harmony HarmonyInstance { get; } = new(ModId);
 
     public static void Initialize()
     {
+        MegaCrit.Sts2.Core.Logging.Logger.GlobalLogLevel = LogLevel.VeryDebug;
+        foreach (LogType type in MegaCrit.Sts2.Core.Logging.Logger.logLevelTypeMap.Keys.ToArray())
+        {
+            MegaCrit.Sts2.Core.Logging.Logger.logLevelTypeMap[type] = LogLevel.VeryDebug;
+        }
         Assembly assembly = Assembly.GetExecutingAssembly();
         HarmonyInstance.PatchAll(assembly);
     }
@@ -28,7 +34,7 @@ public partial class MainFile : Node
 [HarmonyPatch(typeof(Harmony), nameof(Harmony.PatchAll), typeof(Assembly))]
 public static class HarmonyPatchAllPatch
 {
-    public static void Postfix(Harmony __instance, Assembly assembly)
+    public static void Postfix(Assembly assembly)
     {
         AccessTools.GetTypesFromAssembly(assembly).DoIf(type => type.GetCustomAttribute<TempoPatchAttribute>() is not null, PatchType);
     }
@@ -122,7 +128,7 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
 
     private void PatchPrefix()
     {
-        CreateHarmonyPatchIfNecessary();
+        CreateHarmonyPrefixPatchIfNecessary();
         PrefixMethods[StateMachine].Add(GeneratePrefixDelegate());
     }
 
@@ -160,7 +166,7 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
             }
 
             FieldInfo? fieldOnStateMachine = AccessTools.GetDeclaredFields(stateMachine.GetType())
-                .FirstOrDefault(fi => fi.Name != parameterInfo.Name);
+                .FirstOrDefault(fi => fi.Name == parameterInfo.Name);
 
             if (fieldOnStateMachine is not null)
             {
@@ -179,7 +185,7 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
         return (T?)Prefix.Invoke(stateMachine, [.. arguments]) ?? throw new Exception("Method did not return a task");
     }
 
-    private void CreateHarmonyPatchIfNecessary()
+    private void CreateHarmonyPrefixPatchIfNecessary()
     {
         if (PrefixMethods.ContainsKey(StateMachine))
         {
@@ -187,10 +193,9 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
         }
 
         PrefixMethods[StateMachine] = [];
-
         if (TargetMethod.ReturnType == typeof(Task))
         {
-            TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(TempoPrefixWrapperVoid));
+            TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(TempoPrefixWrapperVoid), new HarmonyMethod(TempoPrefixMonitor));
             return;
         }
 
@@ -198,7 +203,7 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
         MethodInfo method = AccessTools.DeclaredMethod(typeof(TempoInfo), nameof(TempoPrefixWrapperValue))
             .MakeGenericMethod(generics);
 
-        TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(method));
+        TempoHarmony.Patch(StateMachine.DeclaredMethod("MoveNext"), new HarmonyMethod(method), new HarmonyMethod(TempoPrefixMonitor));
     }
 
     private void PatchPostfix()
@@ -208,7 +213,14 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
 
     public static Dictionary<int, TaskAwaiter<TempoReturn>> TempoPrefixAwaiter { get; } = [];
 
-    public static bool TempoPrefixWrapperVoid(object __instance)
+    public static void TempoPrefixMonitor(object __instance)
+    {
+        FieldInfo stateField = AccessTools.DeclaredField(__instance.GetType(), "<>1__state");
+        int state = (int)(stateField.GetValue(__instance) ?? throw new Exception("Could not find state"));
+        MainFile.Logger.Debug(state.ToString());
+    }
+
+    public static bool TempoPrefixWrapperVoid(ref object __instance)
     {
         FieldInfo stateField = AccessTools.DeclaredField(__instance.GetType(), "<>1__state");
         int state = (int)(stateField.GetValue(__instance) ?? throw new Exception("Could not find state"));
@@ -223,6 +235,7 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
                 AsyncTaskMethodBuilder builder = (AsyncTaskMethodBuilder?)AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").GetValue(__instance) ?? throw new NoNullAllowedException();
                 IAsyncStateMachine stateMachine = (IAsyncStateMachine)__instance;
                 builder.AwaitUnsafeOnCompleted(ref awaiter, ref stateMachine);
+                AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").SetValue(__instance, builder);
                 return false;
             }
         }
@@ -242,7 +255,6 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
         }
 
         stateField.SetValue(__instance, -1);
-
         return true;
     }
 
@@ -261,6 +273,7 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
                 AsyncTaskMethodBuilder<T> builder = (AsyncTaskMethodBuilder<T>?)AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").GetValue(__instance) ?? throw new NoNullAllowedException();
                 IAsyncStateMachine stateMachine = (IAsyncStateMachine)__instance;
                 builder.AwaitUnsafeOnCompleted(ref awaiter, ref stateMachine);
+                AccessTools.DeclaredField(__instance.GetType(), "<>t__builder").SetValue(__instance, builder);
                 return false;
             }
         }
@@ -322,7 +335,7 @@ public record TempoInfo(MethodInfo TargetMethod, Type StateMachine, Type ReturnT
 
 public readonly union PrefixDelegate(Func<object, Task<TempoReturn>>, Func<object, Task>);
 
-public readonly struct TempoReturn
+public class TempoReturn
 {
     public bool IsContinuation => Value is null;
 

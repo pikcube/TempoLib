@@ -5,7 +5,7 @@ public class TempoPatchAttribute : Attribute
 {
     internal Type? TargetType { get; set; }
     internal string? MethodName { get; set; }
-    internal Type[] ArgumentTypes { get; set; } = [];
+    internal Type[]? ArgumentTypes { get; set; }
 
     public TempoPatchAttribute()
     {
