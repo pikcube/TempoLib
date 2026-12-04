@@ -1,11 +1,11 @@
 ﻿namespace TempoLib.TempoLibCode;
 
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Delegate | AttributeTargets.Method, AllowMultiple = false)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Delegate | AttributeTargets.Method)]
 public class TempoPatchAttribute : Attribute
 {
-    internal Type? TargetType { get; set; }
-    internal string? MethodName { get; set; }
-    internal Type[]? ArgumentTypes { get; set; }
+    internal Type? TargetType { get; }
+    internal string? MethodName { get; }
+    internal Type[]? ArgumentTypes { get; } 
 
     public TempoPatchAttribute()
     {
@@ -26,13 +26,19 @@ public class TempoPatchAttribute : Attribute
 }
 
 [AttributeUsage(AttributeTargets.Method)]
-public class TempoPrefixAsync : Attribute
+public class TempoPrefixAsyncAttribute : Attribute
 {
 
 }
 
 [AttributeUsage(AttributeTargets.Method)]
-public class TempoPostfixAsync : Attribute
+public class TempoPostfixAsyncAttribute : Attribute
 {
 
+}
+
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Delegate | AttributeTargets.Method)]
+public class TempoPriorityAttribute(int priority = HarmonyLib.Priority.Normal) : Attribute
+{
+    internal int TempoPriorityValue = priority;
 }
