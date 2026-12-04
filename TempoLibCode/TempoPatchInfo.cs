@@ -37,7 +37,6 @@ public class TempoPatchInfo
     private MethodInfo? Prefix { get; }
     private MethodInfo? Postfix { get; }
     private int TempoPatchPriority { get; }
-
     private PrefixDelegate? PrefixDelegate { get; set; }
 
     private static Harmony TempoHarmony { get; } = MainFile.HarmonyInstance;
@@ -63,7 +62,7 @@ public class TempoPatchInfo
     {
         CreateHarmonyPrefixPatchIfNecessary();
         PrefixDelegate = GeneratePrefixDelegate();
-        TestArguments(ParameterBusSchedule[StateMachine]);
+        TestPrefixArguments(ParameterBusSchedule[StateMachine]);
         PrefixMethods[StateMachine].Add(this);
     }
 
@@ -79,7 +78,7 @@ public class TempoPatchInfo
             Type taskGenericParameter = Prefix.ReturnType.GenericTypeArguments.SingleOrDefault() ?? throw new Exception("Prefix must return either a Task or a Task<ITempoReturn>");
             if (taskGenericParameter == typeof(ITempoReturn) || taskGenericParameter.IsAssignableTo(typeof(ITempoReturn)))
             {
-                return (Func<object, string[], object[], Task<ITempoReturn>>)Generate<Task<ITempoReturn>>;
+                return (Func<object, string[], object[], Task<ITempoReturn>>)GenerateMappedPrefixDelegate<Task<ITempoReturn>>;
             }
 
             throw new Exception("Prefix must return either a Task or a Task<ITempoReturn>");
@@ -87,14 +86,14 @@ public class TempoPatchInfo
 
         if (Prefix.ReturnType == typeof(Task))
         {
-            return (Func<object, string[], object[], Task>)Generate<Task>;
+            return (Func<object, string[], object[], Task>)GenerateMappedPrefixDelegate<Task>;
         }
 
         throw new Exception("Prefix must return either a Task or a Task<ITempoReturn>");
     }
 
     //This function executes the prefix method, but first it needs to map values on the state machine and parameter bus to the arguments in the prefix
-    private T Generate<T>(object stateMachine, string[] busNames, object[] busValues)
+    private T GenerateMappedPrefixDelegate<T>(object stateMachine, string[] busNames, object[] busValues)
     {
         if (Prefix is null)
         {
@@ -117,7 +116,7 @@ public class TempoPatchInfo
             .Invoke(null, [result])!;
     }
 
-    private void TestArguments(string[] busNames)
+    private void TestPrefixArguments(string[] busNames)
     {
         foreach (string patchParameterName in Prefix!.GetParameters().Select(pi => pi.Name ?? string.Empty))
         {
@@ -225,7 +224,7 @@ public class TempoPatchInfo
 
         if (IsParameterBusRequired(TargetMethod, StateMachine))
         {
-            TempoHarmony.Patch(TargetMethod, new HarmonyMethod(BusParametersForAsyncPrefix));
+            TempoHarmony.Patch(TargetMethod, new HarmonyMethod(BusParametersForAsyncPrefix, priority: Priority.Last));
         }
 
         if (TargetMethod.ReturnType == typeof(Task))
