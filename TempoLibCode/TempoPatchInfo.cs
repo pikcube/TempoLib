@@ -5,10 +5,20 @@ using HarmonyLib;
 
 namespace TempoLib.TempoLibCode;
 
-public class TempoPatchInfo(MethodInfo targetMethod, Type stateMachineType, MethodInfo? prefix = null, MethodInfo? postfix = null, int priority = Priority.Normal)
+public class TempoPatchInfo
 {
-    static TempoPatchInfo()
+    public TempoPatchInfo(Type type, string methodName, MethodInfo? prefix = null, MethodInfo? postfix = null,
+        int priority = Priority.Normal) : this(AccessTools.DeclaredMethod(type, methodName), AccessTools.DeclaredMethod(type, methodName).StateMachineType(), prefix, postfix, priority)
     {
+    }
+
+    public TempoPatchInfo(MethodInfo targetMethod, Type stateMachineType, MethodInfo? prefix = null, MethodInfo? postfix = null, int priority = Priority.Normal)
+    {
+        TargetMethod = targetMethod;
+        StateMachine = stateMachineType;
+        Prefix = prefix;
+        Postfix = postfix;
+        TempoPatchPriority = priority;
         _ = ReservedTempoState9;
         _ = ReservedTempoState8;
         _ = ExecutingTempoPrefixesState;
@@ -22,11 +32,11 @@ public class TempoPatchInfo(MethodInfo targetMethod, Type stateMachineType, Meth
     private const int ReservedTempoState6 = -6;
     private const int ReservedTempoState5 = -5;
 
-    private MethodInfo TargetMethod { get; } = targetMethod;
-    private Type StateMachine { get; } = stateMachineType;
-    private MethodInfo? Prefix { get; } = prefix;
-    private MethodInfo? Postfix { get; } = postfix;
-    private int TempoPatchPriority { get; }= priority;
+    private MethodInfo TargetMethod { get; }
+    private Type StateMachine { get; }
+    private MethodInfo? Prefix { get; }
+    private MethodInfo? Postfix { get; }
+    private int TempoPatchPriority { get; }
 
     private PrefixDelegate? PrefixDelegate { get; set; }
 
