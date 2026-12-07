@@ -26,13 +26,13 @@ public class TempoPatchAttribute : Attribute
 }
 
 [AttributeUsage(AttributeTargets.Method)]
-public class TempoPrefixAsyncAttribute : Attribute
+public class TempoAsyncPrefixAttribute : Attribute
 {
 
 }
 
 [AttributeUsage(AttributeTargets.Method)]
-public class TempoPostfixAsyncAttribute : Attribute
+public class TempoAsyncPostfixAttribute : Attribute
 {
 
 }

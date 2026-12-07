@@ -58,10 +58,10 @@ public static class Tempo
         Type stateMachine = method.StateMachineType();
 
         MethodInfo? prefix = type.GetDeclaredMethods().SingleOrDefault(m =>
-            m.Name == "PrefixAsync" || m.GetCustomAttribute<TempoPrefixAsyncAttribute>() is not null);
+            m.Name == "PrefixAsync" || m.Name == "Prefix" || m.GetCustomAttribute<TempoAsyncPrefixAttribute>() is not null);
 
         MethodInfo? postfix = type.GetDeclaredMethods().SingleOrDefault(m =>
-            m.Name == "PostfixAsync" || m.GetCustomAttribute<TempoPostfixAsyncAttribute>() is not null);
+            m.Name == "PostfixAsync" || m.Name == "Postfix" || m.GetCustomAttribute<TempoAsyncPostfixAttribute>() is not null);
 
         TempoPatchInfo tempoPatch = new(method, stateMachine, prefix, postfix, priority);
         return tempoPatch;
