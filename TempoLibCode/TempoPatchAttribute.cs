@@ -1,11 +1,14 @@
-﻿namespace TempoLib.TempoLibCode;
+﻿using JetBrains.Annotations;
+
+namespace TempoLib.TempoLibCode;
 
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Delegate | AttributeTargets.Method)]
+[MeansImplicitUse(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
 public class TempoPatchAttribute : Attribute
 {
     internal Type? TargetType { get; }
     internal string? MethodName { get; }
-    internal Type[]? ArgumentTypes { get; } 
+    internal Type[]? ArgumentTypes { get; }
 
     public TempoPatchAttribute()
     {
@@ -26,12 +29,14 @@ public class TempoPatchAttribute : Attribute
 }
 
 [AttributeUsage(AttributeTargets.Method)]
+[MeansImplicitUse(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
 public class TempoAsyncPrefixAttribute : Attribute
 {
 
 }
 
 [AttributeUsage(AttributeTargets.Method)]
+[MeansImplicitUse(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
 public class TempoAsyncPostfixAttribute : Attribute
 {
 
