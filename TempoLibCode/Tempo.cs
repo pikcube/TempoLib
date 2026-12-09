@@ -5,6 +5,8 @@ namespace TempoLib.TempoLibCode;
 
 public static class Tempo
 {
+    internal static Harmony TempoHarmony { get; } = MainFile.HarmonyInstance;
+
     public static void Patch(TempoPatchInfo patchInfo) => patchInfo.Patch();
 
     public static void PatchType(Type type)
@@ -26,19 +28,19 @@ public static class Tempo
             tempoPatch.Patch();
         }
         MethodInfo? targetMethodFunc = type.DeclaredMethod("TargetMethod");
-        if (targetMethodFunc is not null && targetMethodFunc.ReturnType == typeof(MethodInfo))
+        if (targetMethodFunc is not null && targetMethodFunc.ReturnType.IsAssignableTo(typeof(MethodBase)))
         {
             GenerateTempoInfo(type, (MethodInfo?)targetMethodFunc.Invoke(null, null) ?? throw new InvalidOperationException(), priority).Patch();
         }
 
-        MethodInfo targetMethodsFunc = type.DeclaredMethod("TargetMethods");
-        if (targetMethodsFunc is null || targetMethodsFunc.ReturnType != typeof(IEnumerable<MethodInfo>))
+        MethodInfo? targetMethodsFunc = type.DeclaredMethod("TargetMethods");
+        if (targetMethodsFunc is null || !targetMethodsFunc.ReturnType.IsAssignableTo(typeof(IEnumerable<MethodBase>)))
         {
             return;
         }
 
-        IEnumerable<MethodInfo> targets = (IEnumerable<MethodInfo>?)targetMethodsFunc.Invoke(null, null) ?? throw new InvalidOperationException();
-        targets.Select(t => GenerateTempoInfo(type, t, priority)).Do(ti => ti.Patch());
+        IEnumerable<MethodBase> targets = (IEnumerable<MethodBase>?)targetMethodsFunc.Invoke(null, null) ?? throw new InvalidOperationException();
+        targets.OfType<MethodInfo>().Select(t => GenerateTempoInfo(type, t, priority)).Do(ti => ti.Patch());
     }
 
     private static int GetPriority(Type type)
@@ -55,15 +57,13 @@ public static class Tempo
             throw new Exception("Tempo patches can only patch async functions that return a Task.");
         }
 
-        Type stateMachine = method.StateMachineType();
-
         MethodInfo? prefix = type.GetDeclaredMethods().SingleOrDefault(m =>
             m.Name == "PrefixAsync" || m.Name == "Prefix" || m.GetCustomAttribute<TempoAsyncPrefixAttribute>() is not null);
 
         MethodInfo? postfix = type.GetDeclaredMethods().SingleOrDefault(m =>
             m.Name == "PostfixAsync" || m.Name == "Postfix" || m.GetCustomAttribute<TempoAsyncPostfixAttribute>() is not null);
 
-        TempoPatchInfo tempoPatch = new(method, stateMachine, prefix, postfix, priority);
+        TempoPatchInfo tempoPatch = new(method, prefix, postfix, priority);
         return tempoPatch;
     }
 }
