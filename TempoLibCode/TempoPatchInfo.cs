@@ -2,6 +2,7 @@ using HarmonyLib;
 using System.Data;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 
 namespace TempoLib.TempoLibCode;
@@ -610,9 +611,13 @@ public class TempoPatchInfo
             return;
         }
 
-        MethodInfo stubMatchingOriginal = CreateStub(__originalMethod);
-        Harmony.ReversePatch(__originalMethod, new HarmonyMethod(stubMatchingOriginal));
-        await (Task)stubMatchingOriginal.Invoke(__instance, __args)!;
+        MethodInfo stubMatchingOriginal = GetMatchingStubToPatch(__originalMethod);
+        HarmonyMethod harmonyStandin = new(stubMatchingOriginal)
+        {
+            reversePatchType = HarmonyReversePatchType.Snapshot
+        };
+        MethodInfo target = Harmony.ReversePatch(__originalMethod, harmonyStandin);
+        await (Task)target.Invoke(null, [__instance, ..__args])!;
     }
 
     private static async Task<T> TempoReplacement<T>(MethodInfo __originalMethod, object __instance, object[] __args)
@@ -624,21 +629,37 @@ public class TempoPatchInfo
             return TempoReturn<T>.FromITempoReturn(result).Value!;
         }
 
-        MethodInfo stubMatchingOriginal = CreateStub(__originalMethod);
-        Harmony.ReversePatch(__originalMethod, new HarmonyMethod(stubMatchingOriginal));
-        return await (Task<T>)stubMatchingOriginal.Invoke(__instance, __args)!;
+        MethodInfo stubMatchingOriginal = GetMatchingStubToPatch(__originalMethod);
+        HarmonyMethod harmonyStandin = new(stubMatchingOriginal)
+        {
+            reversePatchType = HarmonyReversePatchType.Snapshot
+        };
+        MethodInfo target = Harmony.ReversePatch(__originalMethod, harmonyStandin);
+        return await (Task<T>)target.Invoke(__instance, __args)!;
 
     }
 
-    private static MethodInfo CreateStub(MethodInfo methodInfo)
+    private static MethodInfo GetMatchingStubToPatch(MethodInfo methodInfo)
     {
-        List<ParameterExpression> parameters = [];
-        foreach(ParameterInfo pi in methodInfo.GetParameters())
+        DynamicMethod dm = new(methodInfo.Name, methodInfo.ReturnType, GetTypesForStub(methodInfo).ToArray());
+        ILGenerator ilGen = dm.GetILGenerator();
+        ilGen.Emit(OpCodes.Nop);
+        ilGen.Emit(OpCodes.Newobj, typeof(Exception).DeclaredConstructor());
+        ilGen.Emit(OpCodes.Throw);
+        return dm;
+    }
+
+    private static IEnumerable<Type> GetTypesForStub(MethodInfo methodInfo)
+    {
+        if (!methodInfo.IsStatic)
         {
-            parameters.Add(Expression.Parameter(pi.ParameterType, pi.Name));
+            yield return methodInfo.DeclaringType!;
         }
 
-        return Expression.Lambda(Expression.Default(methodInfo.ReturnType), parameters).Compile().Method;
+        foreach (ParameterInfo pi in methodInfo.GetParameters())
+        {
+            yield return pi.ParameterType;
+        }
     }
 
     private static async Task<(ITempoReturn, object[])> TempoPrefixWrapperAsync(object instance, string[] busNames, object[] busValues, ITempoReturn isContinue, MethodInfo originalMethod)
