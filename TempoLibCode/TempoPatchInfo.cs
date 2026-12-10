@@ -1,6 +1,5 @@
 using HarmonyLib;
 using System.Data;
-using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
@@ -38,7 +37,7 @@ public class TempoPatchInfo
     private static Dictionary<int, TaskAwaiter<(ITempoReturn, object[])>> TempoPrefixAwaiter { get; } = [];
     private static Dictionary<MethodInfo, string[]> ParameterBusSchedule { get; } = [];
     private static Dictionary<MethodInfo, object[]> ParameterBusStation { get; } = [];
-    public static Dictionary<Type, MethodInfo> TargetMethodLookup { get; } = [];
+    private static Dictionary<Type, MethodInfo> TargetMethodLookup { get; } = [];
 
     public void Patch()
     {
