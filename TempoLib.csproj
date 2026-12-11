@@ -15,7 +15,15 @@
     <PropertyGroup>
         <!-- Diasble architecture mismatch warning; mods are ideally built for all platforms (MSIL)
              while your local StS2 version will be for your specific platform. -->
-        <NoWarn>$(NoWarn);MSB3270</NoWarn> 
+        <NoWarn>$(NoWarn);MSB3270</NoWarn>
+        <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+        <PackageId>Pikcube.$(AssemblyName)</PackageId>
+        <Title>TempoLib</Title>
+        <Authors>Pikcube</Authors>
+		<VersionPrefix>0.0.1</VersionPrefix>
+        <Description>Async patching library for .net</Description>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageLicenseFile>LICENSE.txt</PackageLicenseFile> 
     </PropertyGroup>
 
     <ItemGroup Condition="Exists('$(Sts2DataDir)')">
@@ -35,7 +43,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Alchyr.Sts2.BaseLib" Version="3.4.9" PrivateAssets="All" />
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
         <!-- <PackageReference Include="Alchyr.Sts2.ModAnalyzers" Version="*" /> Some checks regarding models and localization. Uncomment to enable. -->
         <!-- Generates a .pck file when building if only using simple assets. May not work on all setups. Uncomment to test. -->
@@ -58,6 +65,14 @@
         <None Include=".editorconfig" />
         <None Condition="Exists('Directory.Build.props')" Include="Directory.Build.props" />
         <None Include=".gitignore" />
+        <None Include="LICENSE.txt">
+          <Pack>True</Pack>
+          <PackagePath>\</PackagePath>
+        </None>
+        <None Include="README.md">
+          <Pack>True</Pack>
+          <PackagePath>\</PackagePath>
+        </None>
         <None Include="TempoLib.json" />
         <None Include="project.godot" />
         <None Include="TempoLib/**" />
@@ -65,23 +80,6 @@
     
     <Target Name="CheckDependencyPaths">
         <Error Text=" Slay the Spire 2 data not found at path '$(Sts2DataDir)'" Condition="'$(Sts2DataDir)' == '' or !Exists('$(Sts2DataDir)')" />
-    </Target>
-
-    <Target Name="UpdateDependencyVersions" BeforeTargets="BeforeBuild" Condition="Exists('.godot/mono/temp/obj/project.assets.json')">
-        <PropertyGroup>
-            <ManifestPath>$(MSBuildProjectName).json</ManifestPath>
-        </PropertyGroup>
-
-        <PropertyGroup>
-            <NuGetData>$([System.IO.File]::ReadAllText(".godot/mono/temp/obj/project.assets.json"))</NuGetData>
-            <ActiveBaseLibVersion>$([System.Text.RegularExpressions.Regex]::Match($(NuGetData), '"Alchyr.Sts2.BaseLib\/([^"]*)').Result('$1'))</ActiveBaseLibVersion>
-            <OldContent>$([System.IO.File]::ReadAllText($(ManifestPath)))</OldContent>
-            <NewContent>$([System.Text.RegularExpressions.Regex]::Replace($(OldContent), '("id":\s*"BaseLib",\s*"min_version":\s*")[^"]*', '${1}$(ActiveBaseLibVersion)'))</NewContent>
-        </PropertyGroup>
-
-        <WriteLinesToFile Condition="'$(OldContent)' != '$(NewContent)'" File="$(ManifestPath)" Lines="$(NewContent)" Overwrite="true" Encoding="UTF-8" />
-
-        <Message Condition="'$(OldContent)' != '$(NewContent)'" Text="Updated BaseLib dependency version in mod manifest json to version $(BaseLibVersion)" Importance="high" />
     </Target>
 
     <Target Name="CopyToModsFolderOnBuild" AfterTargets="PostBuildEvent">

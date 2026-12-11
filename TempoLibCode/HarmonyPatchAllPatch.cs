@@ -8,6 +8,6 @@ public static class HarmonyPatchAllPatch
 {
     public static void Postfix(Assembly assembly)
     {
-        AccessTools.GetTypesFromAssembly(assembly).DoIf(type => type.GetCustomAttribute<TempoPatchAttribute>() is not null, Tempo.PatchType);
+        Tempo.PatchAll(assembly);
     }
 }

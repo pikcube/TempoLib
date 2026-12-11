@@ -66,4 +66,9 @@ public static class Tempo
         TempoPatchInfo tempoPatch = new(method, prefix, postfix, priority);
         return tempoPatch;
     }
+
+    public static void PatchAll(Assembly assembly)
+    {
+        AccessTools.GetTypesFromAssembly(assembly).DoIf(type => type.GetCustomAttribute<TempoPatchAttribute>() is not null, Tempo.PatchType);
+    }
 }
