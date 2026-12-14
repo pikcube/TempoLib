@@ -44,7 +44,7 @@ Prefix methods must be static and return one of the following types
 Task returning methods may be async or return a task directly.
 
 If you with to cancel execution of a method and set its return value directly, you must return either `ITempoReturn` (if your code is synchronous), or `Task<ITempoReturn>` if your code is not synchronous. 
-* To cancel the original function, you need to return a value of `TempoReturn.Return();` (if the original method returns a `Task`), or `TempoReturn<T>.Return(VALUE);` (if the original method returns a Task<T>).
+* To cancel the original function, you need to return a value of `TempoReturn.Return();` (if the original method returns a `Task`), or `TempoReturn<T>.Return(VALUE);` (if the original method returns a `Task<T>`).
 * If you want to let the original run, you can instead return, `TempoReturn.Continue();` or `TempoReturn<T>.Continue();`.
 
 If your patch method is synchronously, you may use ref parameter to modify the function's arguments. However, C# async methods do not allow you to pass values by reference, so you will instead need to wrap your parameter as a `TempoRef<T>` and modify the value inside the wrapper. (You are welcome to also wrap your arguments inside a `TempoRef<T>` for synchronous prefixes, but it isn't required).
