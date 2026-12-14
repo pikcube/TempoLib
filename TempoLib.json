@@ -3,7 +3,7 @@
   "name": "TempoLib",
   "author": "Pikcube",
   "description": "Async Patching Library built on Harmony.",
-  "version": "v0.0.1",
+  "version": "v0.0.2",
   "min_game_version": "0.107.0",
   "has_pck": false,
   "has_dll": true,
