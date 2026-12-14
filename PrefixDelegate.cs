@@ -1,4 +1,4 @@
-namespace TempoLib.TempoLibCode;
+namespace TempoLib;
 
 public readonly union PrefixDelegate(
     TempoVoidPrefix,

@@ -1,9 +1,9 @@
-using HarmonyLib;
 using System.Data;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 
-namespace TempoLib.TempoLibCode;
+namespace TempoLib;
 
 public class TempoPatchInfo
 { 

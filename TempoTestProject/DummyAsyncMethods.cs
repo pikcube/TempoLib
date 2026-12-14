@@ -1,4 +1,4 @@
-﻿namespace Tempo_Test_Project;
+﻿namespace TempoTestProject;
 
 public class DummyAsyncMethods
 {

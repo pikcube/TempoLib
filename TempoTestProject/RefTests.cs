@@ -1,8 +1,8 @@
 ﻿using System.Globalization;
 using System.Text;
-using TempoLib.TempoLibCode;
+using TempoLib;
 
-namespace Tempo_Test_Project;
+namespace TempoTestProject;
 
 public class RefTests
 { 

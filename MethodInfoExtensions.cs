@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
-namespace TempoLib.TempoLibCode;
+namespace TempoLib;
 
 public static class MethodInfoExtensions
 {

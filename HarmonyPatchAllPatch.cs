@@ -1,7 +1,7 @@
 using System.Reflection;
 using HarmonyLib;
 
-namespace TempoLib.TempoLibCode;
+namespace TempoLib;
 
 [HarmonyPatch(typeof(Harmony), nameof(Harmony.PatchAll), typeof(Assembly))]
 public static class HarmonyPatchAllPatch

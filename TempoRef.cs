@@ -1,4 +1,4 @@
-﻿namespace TempoLib.TempoLibCode;
+﻿namespace TempoLib;
 
 public class TempoRef<T>(T value) : ITempoRef
 {

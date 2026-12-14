@@ -1,7 +1,7 @@
 using System.Reflection;
 using HarmonyLib;
 
-namespace TempoLib.TempoLibCode;
+namespace TempoLib;
 
 public static class Tempo
 {

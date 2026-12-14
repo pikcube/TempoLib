@@ -1,8 +1,8 @@
 ﻿using JetBrains.Annotations;
 
-namespace TempoLib.TempoLibCode;
+namespace TempoLib;
 
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Delegate | AttributeTargets.Method)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct)]
 [MeansImplicitUse(ImplicitUseKindFlags.Default, ImplicitUseTargetFlags.WithMembers)]
 public class TempoPatchAttribute : Attribute
 {

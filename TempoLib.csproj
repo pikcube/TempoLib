@@ -19,7 +19,7 @@
         <PackageId>Pikcube.$(AssemblyName)</PackageId>
         <Title>TempoLib</Title>
         <Authors>Pikcube</Authors>
-		<VersionPrefix>0.0.2</VersionPrefix>
+		<VersionPrefix>0.0.3</VersionPrefix>
         <Description>Async patching library for .net</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseFile>LICENSE.txt</PackageLicenseFile> 
