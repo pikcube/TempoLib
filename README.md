@@ -71,7 +71,7 @@ Postfixes methods must be static and must return either
 
 Task returning methods may be async or return a task directly.
 
-If you wish to modify the return value of an async method returning a `Task<T>`, method you must return either T or a `Task<T>`. The unwrapped result (after being awaited) can be injected via `T __result` whether you are creating a sync or an `async` Postfix. Tempo will rewrap this value in a new Task after all Postfixes have executed.
+If you wish to modify the return value of an async method returning a `Task<T>`, you must return either T or a `Task<T>`. The unwrapped result (after being awaited) can be injected via `T __result` whether you are creating a sync or an `async` Postfix. Tempo will rewrap this value in a new Task after all Postfixes have executed.
 
 ### Transpilers
 
