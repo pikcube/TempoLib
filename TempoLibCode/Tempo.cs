@@ -63,7 +63,7 @@ public static class Tempo
         MethodInfo? postfix = type.GetDeclaredMethods().SingleOrDefault(m =>
             m.Name == "PostfixAsync" || m.Name == "Postfix" || m.GetCustomAttribute<TempoAsyncPostfixAttribute>() is not null);
 
-        TempoPatchInfo tempoPatch = new(method, prefix, postfix, priority);
+        TempoPatchInfo tempoPatch = new(method, prefix, postfix, priority, type);
         return tempoPatch;
     }
 

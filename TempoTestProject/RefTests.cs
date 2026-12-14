@@ -9,6 +9,7 @@ public class RefTests
     [Fact]
     public async Task SimpleAsyncRefMod()
     {
+        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
         Tempo.PatchType(typeof(SimpleAsyncPrefix));
         const string input = "potato";
         string output = await DummyAsyncMethods.SimpleAsyncMethod(input);
@@ -37,6 +38,7 @@ public class RefTests
     [Fact]
     public async Task SyncAsyncRefMod()
     {
+        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
         Tempo.PatchType(typeof(SyncAsyncPatch));
         const string input = "potato";
         string output = await DummyAsyncMethods.SyncAsyncMethod(input);
@@ -64,6 +66,7 @@ public class RefTests
     [Fact]
     public async Task FakeAsyncRefMod()
     {
+        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
         Tempo.PatchType(typeof(TaskReturnPatch));
         const string input = "potato";
         string output = await DummyAsyncMethods.TaskReturningMethod(input);
@@ -92,6 +95,7 @@ public class RefTests
     [Fact]
     public async Task SimpleModifyTruthRef()
     {
+        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
         Tempo.PatchType(typeof(TruthPatch));
         await DummyAsyncMethods.AssertTruth(false);
     }
@@ -99,17 +103,17 @@ public class RefTests
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.AssertTruth))]
     public static class TruthPatch
     {
-        
         public static async Task PrefixAsync(TempoRef<bool> isTruth)
         {
-            await Task.Yield();
             isTruth.Value = true;
+            await Task.Yield();
         }
     }
 
     [Fact]
     public async Task SimpleModifyTruthAfterYeild()
     {
+        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
         Tempo.PatchType(typeof(TruthYieldPatch));
         await DummyAsyncMethods.AssertTruthAfterYield(false);
     }
@@ -127,6 +131,7 @@ public class RefTests
     [Fact]
     public async Task FakeTruthModify()
     {
+        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
         Tempo.PatchType(typeof(FakeTruthModifyPatch));
         await DummyAsyncMethods.AssertTurthInFakeAsync(false);
     }

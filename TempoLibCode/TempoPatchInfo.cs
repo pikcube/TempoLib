@@ -7,12 +7,14 @@ namespace TempoLib.TempoLibCode;
 
 public class TempoPatchInfo
 { 
-    public TempoPatchInfo(MethodInfo targetMethod, MethodInfo? prefix = null, MethodInfo? postfix = null, int priority = Priority.Normal)
+    public TempoPatchInfo(MethodInfo targetMethod, MethodInfo? prefix = null, MethodInfo? postfix = null,
+        int priority = Priority.Normal, Type? type = null)
     {
         TargetMethod = targetMethod;
         Prefix = prefix;
         Postfix = postfix;
         TempoPatchPriority = priority;
+        PatchDeclaringType = type;
         _ = ReservedTempoState9;
         _ = ReservedTempoState8;
         _ = ExecutingTempoPrefixesState;
@@ -26,6 +28,7 @@ public class TempoPatchInfo
     private const int ReservedTempoState6 = -6;
     private const int ReservedTempoState5 = -5;
 
+    private Type? PatchDeclaringType { get; }
     private MethodInfo TargetMethod { get; }
     private MethodInfo? Prefix { get; }
     private MethodInfo? Postfix { get; }
@@ -51,6 +54,17 @@ public class TempoPatchInfo
         }
     }
 
+    internal static void NeverCallThisOutsideOfTests_ResetTempo()
+    {
+        Tempo.TempoHarmony.UnpatchAll();
+        PrefixMethods.Clear();
+        PostfixMethods.Clear();
+        TempoPrefixAwaiter.Clear();
+        ParameterBusSchedule.Clear();
+        ParameterBusStation.Clear();
+        TargetMethodLookup.Clear();
+    }
+
     public void Unpatch()
     {
         if (Prefix is not null && PrefixMethods.TryGetValue(TargetMethod, out List<TempoPatchInfo>? prefixValues))
@@ -67,6 +81,10 @@ public class TempoPatchInfo
     private void PatchPrefix()
     {
         CreateHarmonyPrefixPatchIfNecessary();
+        if (PatchDeclaringType is not null)
+        {
+            PrefixMethods[TargetMethod].RemoveAll(ti => ti.PatchDeclaringType == PatchDeclaringType);
+        }
         TestArguments(Prefix!.GetParameters(), ParameterBusSchedule[TargetMethod], false);
         PrefixMethods[TargetMethod].Add(this);
         _ = GeneratePrefixDelegate();
@@ -776,7 +794,7 @@ public class TempoPatchInfo
         return (isContinue, busValues);
     }
 
-    public static async Task TempoPostfixWrapperVoid(Task __result, object __instance, object[] __args, MethodInfo __originalMethod)
+    private static async Task TempoPostfixWrapperVoid(Task __result, object __instance, object[] __args, MethodInfo __originalMethod)
     {
         await __result;
         string[] names = ParameterBusSchedule[__originalMethod];
@@ -796,7 +814,7 @@ public class TempoPatchInfo
         }
     }
 
-    public static async Task<TResult> TempoPostfixWrapperValue<TResult>(Task<TResult> __result, object __instance, object[] __args, MethodInfo __originalMethod)
+    private static async Task<TResult> TempoPostfixWrapperValue<TResult>(Task<TResult> __result, object __instance, object[] __args, MethodInfo __originalMethod)
     {
         TResult result = await __result;
         string[] names = ParameterBusSchedule[__originalMethod];
@@ -840,16 +858,20 @@ public class TempoPatchInfo
             
             if (!awaiter.IsCompleted)
             {
+                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 ref AsyncTaskMethodBuilder builder = ref AccessTools.StructFieldRefAccess<T, AsyncTaskMethodBuilder>(ref __instance, "<>t__builder");
                 builder.AwaitOnCompleted(ref awaiter, ref __instance);
-                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 return false;
             }
 
         }
-        else if (state != ExecutingTempoPrefixesState || !TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        else if (state != ExecutingTempoPrefixesState)
         {
             return true;
+        }
+        else if (!TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        {
+            throw new Exception("Awaiter not found");
         }
 
         (ITempoReturn result, object[] busValues) = awaiter.GetResult();
@@ -887,16 +909,20 @@ public class TempoPatchInfo
 
             if (!awaiter.IsCompleted)
             {
+                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 ref AsyncTaskMethodBuilder builder = ref AccessTools.FieldRefAccess<T, AsyncTaskMethodBuilder>(__instance, "<>t__builder");
                 builder.AwaitOnCompleted(ref awaiter, ref __instance);
-                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 return false;
             }
 
         }
-        else if (state != ExecutingTempoPrefixesState || !TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        else if (state != ExecutingTempoPrefixesState)
         {
             return true;
+        }
+        else if (!TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        {
+            throw new Exception("Awaiter not found");
         }
 
         (ITempoReturn result, object[] busValues) = awaiter.GetResult();
@@ -933,15 +959,19 @@ public class TempoPatchInfo
             }
             if (!awaiter.IsCompleted)
             {
+                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 ref AsyncTaskMethodBuilder<TReturn> builder = ref AccessTools.StructFieldRefAccess<TState, AsyncTaskMethodBuilder<TReturn>>(ref __instance, "<>t__builder");
                 builder.AwaitUnsafeOnCompleted(ref awaiter, ref __instance);
-                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 return false;
             }
         }
-        else if (state != ExecutingTempoPrefixesState || !TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        else if (state != ExecutingTempoPrefixesState)
         {
             return true;
+        }
+        else if (!TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        {
+            throw new Exception("Awaiter not found");
         }
 
         (ITempoReturn iResult, object[] busValues) = awaiter.GetResult();
@@ -979,15 +1009,19 @@ public class TempoPatchInfo
             }
             if (!awaiter.IsCompleted)
             {
+                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 ref AsyncTaskMethodBuilder<TReturn> builder = ref AccessTools.FieldRefAccess<TState, AsyncTaskMethodBuilder<TReturn>>(__instance, "<>t__builder");
                 builder.AwaitUnsafeOnCompleted(ref awaiter, ref __instance);
-                TempoPrefixAwaiter[__instance.GetHashCode()] = awaiter;
                 return false;
             }
         }
-        else if (state != ExecutingTempoPrefixesState || !TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        else if (state != ExecutingTempoPrefixesState)
         {
             return true;
+        }
+        else if(!TempoPrefixAwaiter.Remove(__instance.GetHashCode(), out awaiter))
+        {
+            throw new Exception("Awaiter not found");
         }
 
         (ITempoReturn iResult, object[] busValues) = awaiter.GetResult();

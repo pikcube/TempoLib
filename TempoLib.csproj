@@ -47,6 +47,7 @@
         <!-- Generates a .pck file when building if only using simple assets. May not work on all setups. Uncomment to test. -->
         <!-- <PackageReference Include="BSchneppe.StS2.PckPacker" Version="0.1.1" PrivateAssets="All" /> -->
         <AdditionalFiles Include="TempoLib/localization/**/*.json" /> <!-- Used by analyzer, if it's enabled -->
+        <InternalsVisibleTo Include="TempoTestProject" />
     </ItemGroup>
 
     <ItemGroup>

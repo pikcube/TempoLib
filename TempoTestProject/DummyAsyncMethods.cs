@@ -1,6 +1,4 @@
-﻿using System.Text;
-
-namespace Tempo_Test_Project;
+﻿namespace Tempo_Test_Project;
 
 public class DummyAsyncMethods
 {
@@ -34,6 +32,7 @@ public class DummyAsyncMethods
 
     public static Task AssertTurthInFakeAsync(bool isTruth)
     {
+        _ = isTruth;
         Assert.True(isTruth);
         return Task.CompletedTask;
     }
