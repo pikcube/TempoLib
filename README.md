@@ -81,6 +81,10 @@ Tempo does not provide any additional support for transpilers outside of what Ha
 
 Tempo uses reflection instead of dynamic IL generation to comply with Spire 2's modding rules. This means that there is some memory overhead and boxing that occurs when Tempo executes.
 
+Tempo opts to use a single shared harmony patch whenever possible, opting to handle looping over Tempo patches internally. This was done to simplify state machine patches, as all prefixes can share the same starting state instead of needing a registry of used states to ensure two patches don't overlap.
+
+Tempo reserves state -5, -6, -7, -8, and -9 for internal use. Any harmony state machine patches should avoid using these states to maintain comparability with Tempo. 
+
 ### Async Prefixes
 
 If the method you are targeting is a true async method that has a compiler generated state machine, tempo patches an additional state (currently `-7`) onto the state machine and remain in that state until the `PrefixWrapperTask` finishes execution. Tempo manually sets up a continuation by getting the awaiter and hooking up a continuation using `AwaitUnsafeOnCompleted` (since the context capture is handled by the state machine's `Start` method). After the prefixes have executed, we set the state back to -1 and enter MoveNext for normal execution.
@@ -89,4 +93,8 @@ If the method you are targeting does not generate a state machine, then Tempo wi
 
 ### Async Postfixes
 
-Async postfixes just use a harmony patch that takes the Task returned by the original, awaits it, and then executes and awaits any postfixes applied.
+Async postfixes just use a harmony patch that replaces the Task returned by the target method with a new task that
+
+1. Awaits the original result.
+2. Executes any postfixes (awaiting as necessary)
+3. Returns a new task wrapping the return value.
