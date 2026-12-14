@@ -1,6 +1,6 @@
 # TempoLib
 
-A simple library built on top of Harmony to allow you to run async code in a prefix or postfix when patching a Task returning method, built for use with in modding Slay the Spire 2.
+A simple library built on top of Harmony to allow you to run async code in a prefix or postfix when patching a Task returning method, built for use when modding Slay the Spire 2.
 
 Creating a tempo patch is very similar to creating a harmony patch, just using slightly different annotations.
 
