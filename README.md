@@ -6,7 +6,7 @@ A simple library built on top of Harmony to allow you to run async code in a pre
 
 Harmony does not await async patch methods, and instead treats all patch methods as synchronous. This is a problem if you have async code that needs to run after an async method completes or before an async method starts.
 
-There exists a workaround for postfixes, where you inject the `__result`, await it yourself, then return a new task that can get awaited at the call site, but prefixes had no such workarounds, which made it very hard to execute async calls before an async method started execution without performing transpiler patches or messing with the state machine.
+There exists a workaround for postfixes, where you inject the `__result`, await it yourself, then return a new task that can get awaited at the call site, but prefixes had no such workarounds, which makes it very hard to execute async calls before an async method started execution without performing transpiler patches or messing with the state machine.
 
 Tempo does await patch methods, allowing for modders to write async patch methods like they would any other patch method, while Tempo handles making sure all those calls get awaited and executed at the right time.
 
