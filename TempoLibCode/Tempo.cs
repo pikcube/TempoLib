@@ -5,7 +5,7 @@ namespace TempoLib.TempoLibCode;
 
 public static class Tempo
 {
-    internal static Harmony TempoHarmony { get; } = MainFile.HarmonyInstance;
+    internal static Harmony TempoHarmony { get; } = new("TempoLib");
 
     public static void Patch(TempoPatchInfo patchInfo) => patchInfo.Patch();
 

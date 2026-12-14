@@ -1,0 +1,40 @@
+﻿using System.Text;
+
+namespace Tempo_Test_Project;
+
+public class DummyAsyncMethods
+{
+    public static async Task<string> SimpleAsyncMethod(string input)
+    {
+        await Task.Yield();
+        return input;
+    }
+
+    public static async Task<string> SyncAsyncMethod(string input)
+    {
+        return await Task.FromResult(input);
+    }
+
+    public static Task<string> TaskReturningMethod(string input)
+    {
+        return Task.FromResult(input);
+    }
+
+    public static async Task AssertTruth(bool isTruth)
+    {
+        await Task.CompletedTask;
+        Assert.True(isTruth);
+    }
+
+    public static async Task AssertTruthAfterYield(bool isTruth)
+    {
+        await Task.Yield();
+        Assert.True(isTruth);
+    }
+
+    public static Task AssertTurthInFakeAsync(bool isTruth)
+    {
+        Assert.True(isTruth);
+        return Task.CompletedTask;
+    }
+}

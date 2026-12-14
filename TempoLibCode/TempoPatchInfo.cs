@@ -227,7 +227,7 @@ public class TempoPatchInfo
             Type taskGenericParameter = Prefix.ReturnType.GenericTypeArguments.SingleOrDefault() ?? throw new Exception("Prefix must return void, ITempoReturn, Task, or Task<ITempoReturn>");
             if (taskGenericParameter == typeof(ITempoReturn) || taskGenericParameter.IsAssignableTo(typeof(ITempoReturn)))
             {
-                return (TempoTaskReturnPrefixAsync)GenerateMappedPrefixDelegate<Task<ITempoReturn>>;
+                return (TempoTaskReturnPrefixAsync)GenerateMappedAsyncPrefixDelegateAsync<ITempoReturn>;
             }
 
             throw new Exception("Prefix must return either a Task or a Task<ITempoReturn>");
@@ -235,7 +235,7 @@ public class TempoPatchInfo
 
         if (Prefix.ReturnType == typeof(Task))
         {
-            return (TempoTaskPrefixAsync)GenerateMappedPrefixDelegate<Task>;
+            return (TempoTaskPrefixAsync)GenerateMappedAsyncPrefixDelegateAsync;
         }
 
         throw new Exception("Prefix must return either a Task or a Task<ITempoReturn>");
@@ -456,18 +456,42 @@ public class TempoPatchInfo
 
         object?[] arguments = [.. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters())];
 
-        object result = Prefix.Invoke(null, arguments) ?? throw new NoNullAllowedException("Method must return a valid type");
+        T result = (T)Prefix.Invoke(null, arguments)! ?? throw new NoNullAllowedException("Method must return a valid type");
 
         WriteBackRefs(Prefix.GetParameters(), arguments, busNames, busValues);
-        
-        if (result is T t)
+        return result;
+    }
+
+    private async Task GenerateMappedAsyncPrefixDelegateAsync(object? instance, string[] busNames, object[] busValues)
+    {
+        if (Prefix is null)
         {
-            return t;
+            throw new InvalidOperationException("Prefix can't be null when generating delegate");
         }
-        
-        return (T)AccessTools.DeclaredMethod(typeof(TempoPatchInfo), nameof(Reboxxer))
-            .MakeGenericMethod(result.GetType().GenericTypeArguments)
-            .Invoke(null, [result])!;
+
+        object?[] arguments =
+        [
+            .. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters())
+        ];
+
+        await (Task)Prefix.Invoke(null, arguments)!;
+        WriteBackRefs(Prefix.GetParameters(), arguments, busNames, busValues);
+    }
+
+    private async Task<T> GenerateMappedAsyncPrefixDelegateAsync<T>(object? instance, string[] busNames, object[] busValues) where T : ITempoReturn
+    {
+        if (Prefix is null)
+        {
+            throw new InvalidOperationException("Prefix can't be null when generating delegate");
+        }
+
+        object?[] arguments = [.. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters())];
+
+        T result = await (Task<T>)Prefix.Invoke(null, arguments)! ?? throw new NoNullAllowedException("Method must return a valid type");
+
+        WriteBackRefs(Prefix.GetParameters(), arguments, busNames, busValues);
+
+        return result;
     }
 
 
@@ -517,8 +541,6 @@ public class TempoPatchInfo
         return arguments;
     }
 
-    private static async Task<ITempoReturn> Reboxxer<T>(Task<T> result) where T : ITempoReturn => await result;
-
     private static void WriteBackRefs(ParameterInfo[] prefixParams, object?[] arguments, string[] busNames, object[] busValues)
     {
         foreach ((object? value, ParameterInfo parameter) in arguments.Zip(prefixParams))
@@ -527,11 +549,28 @@ public class TempoPatchInfo
             {
                 GetParameterInfo(parameter.Name!, busNames, out int indexOnBus, out string _);
                 busValues[indexOnBus] = value!;
+                continue;
             }
-            else if (value is ITempoRef tr)
+
+            switch (value)
             {
-                GetParameterInfo(parameter.Name!, busNames, out int indexOnBus, out string _);
-                busValues[indexOnBus] = tr.CurrentValue!;
+                case ITempoRef tr:
+                    GetParameterInfo(parameter.Name!, busNames, out int indexOnBus, out string _);
+                    busValues[indexOnBus] = tr.CurrentValue!;
+                    continue;
+                case object?[] allArgs when parameter.Name == "__args":
+                {
+                    if (allArgs.Length != busValues.Length)
+                    {
+                        throw new BusMismatchException();
+                    }
+
+                    for (int n = 0; n < busValues.Length; ++n)
+                    {
+                        busValues[n] = allArgs[n]!;
+                    }
+                    continue;
+                }
             }
         }
     }

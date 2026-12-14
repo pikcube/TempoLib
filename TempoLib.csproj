@@ -9,7 +9,6 @@
 		<LangVersion>15</LangVersion>
         <AppOutputBase>$(MSBuildProjectDirectory)\</AppOutputBase>
         <PathMap>$(AppOutputBase)=.\</PathMap>
-        <GodotDisabledSourceGenerators>GodotPluginsInitializer</GodotDisabledSourceGenerators>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -52,6 +51,7 @@
 
     <ItemGroup>
         <Compile Remove="TempoLib/**" />
+        <Compile Remove="TempoTestProject/**" />
         <Compile Remove="materials/**" />
         <Compile Remove="shaders/**" />
         <Compile Remove="images/**" />
