@@ -2,6 +2,16 @@
 
 A simple library built on top of Harmony to allow you to run async code in a prefix or postfix when patching a Task returning method, built for use when modding Slay the Spire 2.
 
+### Why Use Tempo
+
+Harmony does not await async patch methods, and instead treats all methods as synchronous. This means your calls are not guaranteed to be awaited.
+
+There exists a workaround for postfixes, where you inject the `__result`, await it yourself, then return a new task that can get awaited at the call site, but prefixes had no such workarounds, which made it very hard to execute async calls before an async method started execution without performing transpiler patches or messing with the state machine.
+
+Tempo does await patch methods, allowing for modders to write async patch methods like they would any other patch method, while Tempo handles making sure all those calls get awaited and executed at the right time.
+
+### How to use Tempo
+
 Creating a tempo patch is very similar to creating a harmony patch, just using slightly different annotations.
 
 ```cs
