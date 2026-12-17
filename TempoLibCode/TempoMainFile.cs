@@ -5,12 +5,17 @@ using MegaCrit.Sts2.Core.Modding;
 
 namespace TempoLib.TempoLibCode;
 
-//You're recommended but not required to keep all your code in this package and all your assets in the TempoLib folder.
+/// <summary>
+/// Mod initializer for Tempo
+/// </summary>
 [ModInitializer(nameof(Initialize))]
 public partial class TempoMainFile : Node
 {
     private static Harmony HarmonyInstance { get; } = Tempo.TempoHarmony;
 
+    /// <summary>
+    /// Patches Harmony to also register Tempo Patches
+    /// </summary>
     public static void Initialize()
     {
         Assembly assembly = Assembly.GetExecutingAssembly();

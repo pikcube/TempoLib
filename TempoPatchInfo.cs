@@ -5,10 +5,25 @@ using HarmonyLib;
 
 namespace TempoLib;
 
+/// <summary>
+/// Defines additional metadata for manual patching. Prefer to use the <see cref="TempoPatchAttribute"/>
+/// </summary>
 public class TempoPatchInfo
-{ 
+{
+    /// <summary>
+    /// Initializes all info needed for a Tempo Patch
+    /// </summary>
+    /// <param name="targetMethod">The method we are targeting.</param>
+    /// <param name="prefix">A method to run before if it exists.</param>
+    /// <param name="postfix">A method to run after if it exists.</param>
+    /// <param name="priority">The priority of the patch.</param>
     public TempoPatchInfo(MethodInfo targetMethod, MethodInfo? prefix = null, MethodInfo? postfix = null,
-        int priority = Priority.Normal, Type? type = null)
+        int priority = Priority.Normal) : this(targetMethod, prefix, postfix, priority, null)
+    {
+    }
+
+    internal TempoPatchInfo(MethodInfo targetMethod, MethodInfo? prefix, MethodInfo? postfix,
+        int priority, Type? type)
     {
         TargetMethod = targetMethod;
         Prefix = prefix;
@@ -41,6 +56,9 @@ public class TempoPatchInfo
     private static Dictionary<MethodInfo, object[]> ParameterBusStation { get; } = [];
     private static Dictionary<Type, MethodInfo> TargetMethodLookup { get; } = [];
 
+    /// <summary>
+    /// Adds the prefix and postfixes to the list of methods tempo needs to invoke.
+    /// </summary>
     public void Patch()
     {
         if (Prefix is not null)
@@ -65,6 +83,9 @@ public class TempoPatchInfo
         TargetMethodLookup.Clear();
     }
 
+    /// <summary>
+    /// Tells Tempo to not invoke your methods.
+    /// </summary>
     public void Unpatch()
     {
         if (Prefix is not null && PrefixMethods.TryGetValue(TargetMethod, out List<TempoPatchInfo>? prefixValues))

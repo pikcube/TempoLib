@@ -22,7 +22,8 @@
 		<VersionPrefix>0.0.3</VersionPrefix>
         <Description>Async patching library for .net</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
-        <PackageLicenseFile>LICENSE.txt</PackageLicenseFile> 
+        <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+        <GenerateDocumentationFile>True</GenerateDocumentationFile> 
     </PropertyGroup>
 
     <ItemGroup Condition="Exists('$(Sts2DataDir)')">

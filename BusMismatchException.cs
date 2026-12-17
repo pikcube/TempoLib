@@ -1,5 +1,8 @@
 ﻿namespace TempoLib;
 
+/// <summary>
+/// Thrown in the very rare instance that the size of __args desyncs with the number of arguments. This should never happen, and I don't have a way to recover if it does.
+/// </summary>
 public class BusMismatchException(string? message = null) : InvalidOperationException(message ?? DefaultMessage)
 {
     private const string DefaultMessage =
