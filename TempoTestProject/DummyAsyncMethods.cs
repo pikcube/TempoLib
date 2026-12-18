@@ -36,4 +36,10 @@ public class DummyAsyncMethods
         Assert.True(isTruth);
         return Task.CompletedTask;
     }
+
+    public static async Task<int> EchoInt(int value)
+    {
+        await Task.Yield();
+        return value;
+    }
 }

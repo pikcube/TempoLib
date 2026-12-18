@@ -114,8 +114,8 @@ public class TempoPatchInfo
     private void PatchPostfix()
     {
         CreateHarmonyPostfixPatchIfNecessary();
-        TestArguments(Postfix!.GetParameters(), ParameterBusSchedule[TargetMethod], TargetMethod.ReturnType.GenericTypeArguments.Length != 0);
         PostfixMethods[TargetMethod].Add(this);
+        TestArguments(Postfix!.GetParameters(), ParameterBusSchedule[TargetMethod], TargetMethod.ReturnType.GenericTypeArguments.Length != 0);
         if (TargetMethod.ReturnType == typeof(Task))
         {
             _ = GeneratePostfixVoidDelegate();

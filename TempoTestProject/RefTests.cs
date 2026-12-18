@@ -4,6 +4,7 @@ using TempoLib;
 
 namespace TempoTestProject;
 
+[Collection("Sequential")]
 public class RefTests
 { 
     [Fact]
