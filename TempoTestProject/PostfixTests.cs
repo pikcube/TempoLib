@@ -6,12 +6,15 @@ namespace TempoTestProject;
 [Collection("Sequential")]
 public class PostfixTests
 {
+    internal static Tempo TestTempo { get; } = new("");
+
     [Fact]
     public async Task PostfixRunsTest()
     {
-        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
-        Tempo.PatchType(typeof(ThrowThePotatoPatch));
+        TestTempo.UnpatchAll();
+        TestTempo.PatchType(typeof(ThrowThePotatoPatch));
         await Assert.ThrowsAsync<PotatoException>(async() => await DummyAsyncMethods.SimpleAsyncMethod("potato"));
+        TestTempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.SimpleAsyncMethod))]
@@ -32,9 +35,10 @@ public class PostfixTests
     [Fact]
     public async Task PostfixTheTruthTest()
     {
-        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
-        Tempo.PatchType(typeof(ThrowPotatoAfterTruthPatch));
+        TestTempo.UnpatchAll();
+        TestTempo.PatchType(typeof(ThrowPotatoAfterTruthPatch));
         await Assert.ThrowsAsync<PotatoException>(async() => await DummyAsyncMethods.AssertTruthAfterYield(true));
+        TestTempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.AssertTruthAfterYield))]
@@ -53,59 +57,18 @@ public class PostfixTests
     [Fact]
     public async Task SuperPatchTest()
     {
-        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
-        Tempo.Patch(new TempoPatchInfo(
-            typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
-            typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
-        ));
+        TestTempo.UnpatchAll();
+        for (int n = 0; n < 10; ++n)
+        {
+            TestTempo.Patch(new TempoPatchInfo(
+                typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
+                typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
+                typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
+            ));
+        }
         string result = await DummyAsyncMethods.SimpleAsyncMethod("potato");
         Assert.Equal("potato", result);
+        TestTempo.UnpatchAll();
     }
 
     public static class SuperPatch
@@ -134,10 +97,10 @@ public class PostfixTests
     [InlineData(900000)]
     public async Task VerifyMethodCountForPassthroughs(int patchCount)
     {
-        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
+        TestTempo.UnpatchAll();
         for (int n = 0; n < patchCount; ++n)
         {
-            Tempo.Patch(new TempoPatchInfo(
+            TestTempo.Patch(new TempoPatchInfo(
                 typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.EchoInt)),
                 typeof(CounterPatch).DeclaredMethod(nameof(CounterPatch.Prefix)),
                 typeof(CounterPatch).DeclaredMethod(nameof(CounterPatch.Postfix))
@@ -146,6 +109,7 @@ public class PostfixTests
 
         int result = await DummyAsyncMethods.EchoInt(0);
         Assert.Equal(2 * patchCount, result);
+        TestTempo.UnpatchAll();
     }
 
     public static class CounterPatch
@@ -176,10 +140,10 @@ public class PostfixTests
     [InlineData(900000)]
     public async Task VerifyMethodCountForTempoReturn(int patchCount)
     {
-        TempoPatchInfo.NeverCallThisOutsideOfTests_ResetTempo();
+        TestTempo.UnpatchAll();
         for (int n = 0; n < patchCount; ++n)
         {
-            Tempo.Patch(new TempoPatchInfo(
+            TestTempo.Patch(new TempoPatchInfo(
                 typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.EchoInt)),
                 typeof(CounterReturnPatch).DeclaredMethod(nameof(CounterReturnPatch.Prefix)),
                 typeof(CounterReturnPatch).DeclaredMethod(nameof(CounterReturnPatch.Postfix))
@@ -195,6 +159,7 @@ public class PostfixTests
         {
             Assert.Equal(1 + patchCount, result);
         }
+        TestTempo.UnpatchAll();
     }
 
     public static class CounterReturnPatch

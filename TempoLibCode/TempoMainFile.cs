@@ -3,7 +3,7 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
 
-namespace TempoLib.TempoLibCode;
+namespace TempoLib;
 
 /// <summary>
 /// Mod initializer for Tempo

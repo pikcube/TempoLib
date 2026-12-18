@@ -9,6 +9,7 @@
 		<LangVersion>15</LangVersion>
         <AppOutputBase>$(MSBuildProjectDirectory)\</AppOutputBase>
         <PathMap>$(AppOutputBase)=.\</PathMap>
+	    <NoWarn>IDE0130</NoWarn>
     </PropertyGroup>
 
     <PropertyGroup>

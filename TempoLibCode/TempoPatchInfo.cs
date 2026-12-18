@@ -59,7 +59,7 @@ public class TempoPatchInfo
     /// <summary>
     /// Adds the prefix and postfixes to the list of methods tempo needs to invoke.
     /// </summary>
-    public void Patch()
+    internal void Patch()
     {
         if (Prefix is not null)
         {
@@ -72,21 +72,10 @@ public class TempoPatchInfo
         }
     }
 
-    internal static void NeverCallThisOutsideOfTests_ResetTempo()
-    {
-        Tempo.TempoHarmony.UnpatchAll();
-        PrefixMethods.Clear();
-        PostfixMethods.Clear();
-        TempoPrefixAwaiter.Clear();
-        ParameterBusSchedule.Clear();
-        ParameterBusStation.Clear();
-        TargetMethodLookup.Clear();
-    }
-
     /// <summary>
     /// Tells Tempo to not invoke your methods.
     /// </summary>
-    public void Unpatch()
+    internal void Unpatch()
     {
         if (Prefix is not null && PrefixMethods.TryGetValue(TargetMethod, out List<TempoPatchInfo>? prefixValues))
         {
@@ -96,6 +85,35 @@ public class TempoPatchInfo
         if (Postfix is not null && PostfixMethods.TryGetValue(TargetMethod, out List<TempoPatchInfo>? postfixValues))
         {
             postfixValues.Remove(this);
+        }
+    }
+
+    internal static void UnpatchMany(IEnumerable<TempoPatchInfo> patches)
+    {
+        foreach (IGrouping<MethodInfo, TempoPatchInfo> group in patches.GroupBy(pi => pi.TargetMethod))
+        {
+            if(PrefixMethods.TryGetValue(group.Key, out List<TempoPatchInfo>? prefixValues))
+            {
+                prefixValues.RemoveAll(tpi => group.Contains(tpi));
+            }
+
+            if (PostfixMethods.TryGetValue(group.Key, out List<TempoPatchInfo>? postfixValues))
+            {
+                postfixValues.RemoveAll(tpi => group.Contains(tpi));
+            }
+        }
+    }
+
+    internal static void UnpatchAllInternal()
+    {
+        foreach (KeyValuePair<MethodInfo, List<TempoPatchInfo>> prefixes in PrefixMethods)
+        {
+            prefixes.Value.Clear();
+        }
+
+        foreach (KeyValuePair<MethodInfo, List<TempoPatchInfo>> postfixes in PostfixMethods)
+        {
+            postfixes.Value.Clear();
         }
     }
 
