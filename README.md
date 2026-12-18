@@ -93,7 +93,7 @@ Tempo uses reflection instead of dynamic IL generation to comply with Spire 2's 
 
 Tempo opts to use a single shared harmony patch whenever possible, opting to handle looping over Tempo patches internally. This was done to simplify state machine patches, as all prefixes can share the same starting state instead of needing a registry of used states to ensure two patches don't overlap.
 
-Tempo reserves state -5, -6, -7, -8, and -9 for internal use. Any harmony state machine patches should avoid using these states to maintain comparability with Tempo. 
+Tempo reserves state -5, -6, -7, -8, and -9 for internal use. Any harmony state machine patches should avoid using these states to maintain compatibility with Tempo. 
 
 ### Async Prefixes
 
