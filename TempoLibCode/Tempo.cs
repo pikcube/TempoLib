@@ -1,5 +1,6 @@
-using System.Reflection;
 using HarmonyLib;
+using System.Diagnostics;
+using System.Reflection;
 
 namespace TempoLib;
 
@@ -30,8 +31,9 @@ public class Tempo
     /// Dynamically find and patch all tempo patches in the assembly. This is invoked automatically when Harmony.PatchAll is invoked.
     /// </summary>
     /// <param name="assembly">The assembly we need to define patches on.</param>
-    public void PatchAll(Assembly assembly)
+    public void PatchAll(Assembly? assembly = null)
     {
+        assembly ??= new StackTrace().GetFrame(1)?.GetMethod()?.ReflectedType?.Assembly ?? throw new Exception("Assembly not found");
         if (!AssembliesPatched.Add(assembly))
         {
             return;
