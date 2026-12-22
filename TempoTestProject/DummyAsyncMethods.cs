@@ -42,4 +42,11 @@ public class DummyAsyncMethods
         await Task.Yield();
         return value;
     }
+
+#pragma warning disable CA1822 // Mark members as static
+    public async Task InstanceMethodWithoutThis()
+#pragma warning restore CA1822 // Mark members as static
+    {
+        await Task.Yield();
+    }
 }
