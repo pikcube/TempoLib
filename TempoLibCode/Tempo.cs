@@ -40,7 +40,7 @@ public class Tempo
         }
 
         AccessTools.GetTypesFromAssembly(assembly)
-            .Where(type => type.GetCustomAttribute<TempoPatchAttribute>() is not null)
+            .Where(type => type.GetCustomAttributes<TempoPatchAttribute>().Any())
             .Do(PatchType);
     }
 
@@ -109,64 +109,101 @@ public class Tempo
     /// <exception cref="Exception">Thrown when a method is not found by Tempo.</exception>
     public void PatchType(Type type)
     {
-        TempoPatchAttribute tpa = type.GetCustomAttribute<TempoPatchAttribute>() ?? throw new ArgumentException("type is missing TempoPatchAttribute", nameof(type));
+        List<MethodInfo> declaredMethods = type.GetDeclaredMethods();
+        Func<MethodBase>? targetMethodFunc = declaredMethods.SingleOrDefault(mi => mi.Name == "TargetMethod")?.CreateDelegate<Func<MethodBase>>();
+        Func<IEnumerable<MethodBase>>? targetMethodsFunc = declaredMethods.SingleOrDefault(mi => mi.Name == "TargetMethods")?.CreateDelegate<Func<IEnumerable<MethodBase>>>();
 
-        int priority = GetPriority(type);
-
-        if (tpa.TargetType is null != tpa.MethodName is null)
+        foreach (MethodInfo method in declaredMethods.Where(method => method.IsStatic))
         {
-            throw new Exception("Type and Method must both be set or both be null");
-        }
+            if (method.Name is "Prefix" or "PrefixAsync" ||
+                method.GetCustomAttribute<TempoAsyncPrefixAttribute>() is not null)
+            {
+                TempoPatchAttribute attribute = TempoPatchAttribute.Combine([..method.GetCustomAttributes<TempoPatchAttribute>(),
+                    ..type.GetCustomAttributes<TempoPatchAttribute>()]);
 
-        if (tpa.TargetType is not null && tpa.MethodName is not null)
-        {
-            MethodInfo method = AccessTools.DeclaredMethod(tpa.TargetType, tpa.MethodName, tpa.ArgumentTypes) ?? throw new Exception("Method not found on type");
-            TempoPatchInfo tempoPatch = GenerateTempoInfo(type, method, priority);
+                TempoPriorityAttribute priorityAttribute = method.GetCustomAttribute<TempoPriorityAttribute>() ??
+                                                            type.GetCustomAttribute<TempoPriorityAttribute>() ??
+                                                            new TempoPriorityAttribute();
 
-            Patch(tempoPatch);
-        }
-        MethodInfo? targetMethodFunc = type.DeclaredMethod("TargetMethod");
-        if (targetMethodFunc is not null && targetMethodFunc.ReturnType.IsAssignableTo(typeof(MethodBase)))
-        {
-            TempoPatchInfo tempoPatch = GenerateTempoInfo(type, (MethodInfo?)targetMethodFunc.Invoke(null, null) ?? throw new InvalidOperationException(), priority);
-            tempoPatch.Patch();
-            Patch(tempoPatch);
-        }
+                if (attribute.TargetType is not null && attribute.MethodName is not null)
+                {
+                    MethodInfo targetMethod = attribute.TargetType.DeclaredMethod(attribute.MethodName, attribute.ArgumentTypes);
+                    TempoPatchInfo tpi = GeneratePrefixInfo(type, targetMethod, method, priorityAttribute.TempoPriorityValue);
+                    Patch(tpi);
+                }
 
-        MethodInfo? targetMethodsFunc = type.DeclaredMethod("TargetMethods");
-        if (targetMethodsFunc is null || !targetMethodsFunc.ReturnType.IsAssignableTo(typeof(IEnumerable<MethodBase>)))
-        {
-            return;
-        }
+                if (targetMethodFunc is not null)
+                {
+                    MethodInfo targetMethod = (MethodInfo)targetMethodFunc();
+                    TempoPatchInfo tpi = GeneratePrefixInfo(type, targetMethod, method, priorityAttribute.TempoPriorityValue);
+                    Patch(tpi);
+                }
 
-        IEnumerable<MethodBase> targets = (IEnumerable<MethodBase>?)targetMethodsFunc.Invoke(null, null) ?? throw new InvalidOperationException();
-        foreach (TempoPatchInfo tempoPatchInfo in targets.OfType<MethodInfo>().Select(t => GenerateTempoInfo(type, t, priority)))
-        {
-            Patch(tempoPatchInfo);
+                foreach (MethodInfo targetMethod in targetMethodsFunc?.Invoke().OfType<MethodInfo>() ?? [])
+                {
+                    TempoPatchInfo tpi = GeneratePrefixInfo(type, targetMethod, method, priorityAttribute.TempoPriorityValue);
+                    Patch(tpi);
+                }
+            }
+            else if (method.Name is "Postfix" or "PostfixAsync" ||
+                     method.GetCustomAttribute<TempoAsyncPostfixAttribute>() is not null)
+            {
+                TempoPatchAttribute attribute = TempoPatchAttribute.Combine([..method.GetCustomAttributes<TempoPatchAttribute>(),
+                    ..type.GetCustomAttributes<TempoPatchAttribute>()]);
+
+                TempoPriorityAttribute priorityAttribute = method.GetCustomAttribute<TempoPriorityAttribute>() ??
+                                                           type.GetCustomAttribute<TempoPriorityAttribute>() ??
+                                                           new TempoPriorityAttribute();
+
+                if (attribute.TargetType is not null && attribute.MethodName is not null)
+                {
+                    MethodInfo postfixMethod = attribute.TargetType.DeclaredMethod(attribute.MethodName, attribute.ArgumentTypes);
+                    TempoPatchInfo tpi = GeneratePostfixInfo(type, postfixMethod, method, priorityAttribute.TempoPriorityValue);
+                    Patch(tpi);
+                }
+
+                if (targetMethodFunc is not null)
+                {
+                    MethodInfo postfixMethod = (MethodInfo)targetMethodFunc();
+                    TempoPatchInfo tpi = GeneratePostfixInfo(type, postfixMethod, method, priorityAttribute.TempoPriorityValue);
+                    Patch(tpi);
+                }
+
+                foreach (MethodInfo postfixMethod in targetMethodsFunc?.Invoke().OfType<MethodInfo>() ?? [])
+                {
+                    TempoPatchInfo tpi = GeneratePostfixInfo(type, postfixMethod, method, priorityAttribute.TempoPriorityValue);
+                    Patch(tpi);
+                }
+            }
         }
     }
+
 
     private static int GetPriority(Type type)
     {
         return type.GetCustomAttribute<TempoPriorityAttribute>()?.TempoPriorityValue ?? Priority.Normal;
     }
 
-    private static TempoPatchInfo GenerateTempoInfo(Type type, MethodInfo method, int priority)
+    private static TempoPatchInfo GeneratePrefixInfo(Type type, MethodInfo method, MethodInfo patchMethod, int priority)
     {
         Type returnType = method.ReturnType;
-
         if (!returnType.IsAssignableTo(typeof(Task)))
         {
             throw new Exception("Tempo patches can only patch async functions that return a Task.");
         }
+        TempoPatchInfo tempoPatch = new(method, patchMethod, null, priority, type);
+        return tempoPatch;
 
-        MethodInfo? prefix = type.GetDeclaredMethods().SingleOrDefault(m =>
-            m.Name == "PrefixAsync" || m.Name == "Prefix" || m.GetCustomAttribute<TempoAsyncPrefixAttribute>() is not null);
+    }
 
-        MethodInfo? postfix = type.GetDeclaredMethods().SingleOrDefault(m =>
-            m.Name == "PostfixAsync" || m.Name == "Postfix" || m.GetCustomAttribute<TempoAsyncPostfixAttribute>() is not null);
-
-        TempoPatchInfo tempoPatch = new(method, prefix, postfix, priority, type);
+    private static TempoPatchInfo GeneratePostfixInfo(Type type, MethodInfo method, MethodInfo patchMethod, int priority)
+    {
+        Type returnType = method.ReturnType;
+        if (!returnType.IsAssignableTo(typeof(Task)))
+        {
+            throw new Exception("Tempo patches can only patch async functions that return a Task.");
+        }
+        TempoPatchInfo tempoPatch = new(method, null, patchMethod, priority, type);
         return tempoPatch;
     }
 }

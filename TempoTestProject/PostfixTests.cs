@@ -9,6 +9,33 @@ public class PostfixTests
     internal static Tempo TestTempo { get; } = new("");
 
     [Fact]
+    public async Task BrokenUpAttributesTest()
+    {
+        TestTempo.UnpatchAll();
+        TestTempo.PatchType(typeof(DeconstructedPotatoPatch));
+        await Assert.ThrowsAsync<PotatoException>(async() => await DummyAsyncMethods.SimpleAsyncMethod("potato"));
+        TestTempo.UnpatchAll();
+    }
+
+    [TempoPatch]
+
+    public static class DeconstructedPotatoPatch
+    {
+        [TempoAsyncPostfix]
+        [TempoPatch(typeof(DummyAsyncMethods))]
+        [TempoPatch(nameof(DummyAsyncMethods.SimpleAsyncMethod))]
+        public static async Task ThrowAsync(string __result)
+        {
+            if (__result == "potato")
+            {
+                throw new PotatoException("It's a potato");
+            }
+
+            await Task.Yield();
+        }
+    }
+
+    [Fact]
     public async Task PostfixRunsTest()
     {
         TestTempo.UnpatchAll();
