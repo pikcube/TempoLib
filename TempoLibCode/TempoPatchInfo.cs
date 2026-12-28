@@ -6,7 +6,7 @@ using HarmonyLib;
 namespace TempoLib;
 
 /// <summary>
-/// Defines additional metadata for manual patching. Prefer to use the <see cref="TempoPatchAttribute"/>
+/// Defines additional metadata for manual patching./>
 /// </summary>
 public class TempoPatchInfo
 {
