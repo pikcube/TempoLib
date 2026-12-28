@@ -178,12 +178,6 @@ public class Tempo
         }
     }
 
-
-    private static int GetPriority(Type type)
-    {
-        return type.GetCustomAttribute<TempoPriorityAttribute>()?.TempoPriorityValue ?? Priority.Normal;
-    }
-
     private static TempoPatchInfo GeneratePrefixInfo(Type type, MethodInfo method, MethodInfo patchMethod, int priority)
     {
         Type returnType = method.ReturnType;

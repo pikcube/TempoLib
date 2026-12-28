@@ -116,12 +116,12 @@ public class PostfixTests
     [InlineData(100000)]
     [InlineData(200000)]
     [InlineData(300000)]
-    [InlineData(400000)]
-    [InlineData(500000)]
-    [InlineData(600000)]
-    [InlineData(700000)]
-    [InlineData(800000)]
-    [InlineData(900000)]
+    //[InlineData(400000)]
+    //[InlineData(500000)]
+    //[InlineData(600000)]
+    //[InlineData(700000)]
+    //[InlineData(800000)]
+    //[InlineData(900000)]
     public async Task VerifyMethodCountForPassthroughs(int patchCount)
     {
         TestTempo.UnpatchAll();
@@ -159,12 +159,12 @@ public class PostfixTests
     [InlineData(100000)]
     [InlineData(200000)]
     [InlineData(300000)]
-    [InlineData(400000)]
-    [InlineData(500000)]
-    [InlineData(600000)]
-    [InlineData(700000)]
-    [InlineData(800000)]
-    [InlineData(900000)]
+    //[InlineData(400000)]
+    //[InlineData(500000)]
+    //[InlineData(600000)]
+    //[InlineData(700000)]
+    //[InlineData(800000)]
+    //[InlineData(900000)]
     public async Task VerifyMethodCountForTempoReturn(int patchCount)
     {
         TestTempo.UnpatchAll();

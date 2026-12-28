@@ -200,9 +200,9 @@ public class TempoPatchInfo
         }
         else
         {
+            string wrapperName = stateMachineType.IsStruct() ? nameof(TempoPrefixWrapperValueForStruct) : nameof(TempoPrefixWrapperValueForClass);
             Type[] generics = TargetMethod.ReturnType.GetGenericArguments();
-            MethodInfo method = AccessTools.DeclaredMethod(typeof(TempoPatchInfo), stateMachineType.IsStruct() ? nameof(TempoPrefixWrapperValueForStruct) : nameof(TempoPrefixWrapperValueForClass))
-                .MakeGenericMethod(stateMachineType, generics.Single());
+            MethodInfo method = AccessTools.DeclaredMethod(typeof(TempoPatchInfo), wrapperName).MakeGenericMethod(stateMachineType, generics.Single());
 
             Tempo.TempoHarmony.Patch(stateMachineType.DeclaredMethod("MoveNext"), new HarmonyMethod(method, priority: Priority.First));
         }
