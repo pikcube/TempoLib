@@ -48,13 +48,14 @@ public class TempoPatchInfo
     private MethodInfo? Prefix { get; }
     private MethodInfo? Postfix { get; }
     private int TempoPatchPriority { get; }
-    private delegate void ValueRefWriter<TState>(ref TState asyncStateMachine, FieldInfo field, object value);
+    private delegate void ValueRefWriter<TState>(ref TState asyncStateMachine, FieldInfo field, object? value);
     private static Dictionary<MethodInfo, List<TempoPatchInfo>> PrefixMethods { get; } = [];
     private static Dictionary<MethodInfo, List<TempoPatchInfo>> PostfixMethods { get; } = [];
-    private static Dictionary<int, TaskAwaiter<(ITempoReturn, object[])>> TempoPrefixAwaiter { get; } = [];
+    private static Dictionary<int, TaskAwaiter<(ITempoReturn, object?[])>> TempoPrefixAwaiter { get; } = [];
     private static Dictionary<MethodInfo, string[]> ParameterBusSchedule { get; } = [];
     private static Dictionary<MethodInfo, ParameterBus> ParameterBusStation { get; } = [];
     private static Dictionary<Type, MethodInfo> TargetMethodLookup { get; } = [];
+    private static Dictionary<MethodBase, ITempoReturn?> TempoResultLookUp { get; } = [];
 
     /// <summary>
     /// Adds the prefix and postfixes to the list of methods tempo needs to invoke.
@@ -245,6 +246,8 @@ public class TempoPatchInfo
                 case "__instance":
                 case "__args":
                 case "__result":
+                case "__originalMethod":
+                case "__runOriginal":
                     continue;
             }
 
@@ -338,7 +341,7 @@ public class TempoPatchInfo
         throw new Exception("Postfix must return void, T, Task, or Task<T>");
     }
 
-    private void GenerateMappedPostfixDelegate(object? instance, string[] busNames, object[] busValues)
+    private void GenerateMappedPostfixDelegate(object? instance, string[] busNames, object[] busValues, MethodBase original, bool wasOriginalRan)
     {
         if (Postfix is null)
         {
@@ -347,13 +350,13 @@ public class TempoPatchInfo
 
         object?[] arguments =
         [
-            .. GenerateArgumentsForPostfix<object>(null!, busNames, busValues, instance, Postfix.GetParameters(), true)
+            .. GenerateArgumentsForPostfix<object>(null!, busNames, busValues, instance, Postfix.GetParameters(), original, wasOriginalRan, true)
         ];
 
         Postfix.Invoke(null, arguments);
     }
 
-    private Task GenerateTaskMappedPostfixDelegate(object? instance, string[] busNames, object[] busValues)
+    private Task GenerateTaskMappedPostfixDelegate(object? instance, string[] busNames, object[] busValues, MethodBase original, bool wasOriginalRan)
     {
         if (Postfix is null)
         {
@@ -362,13 +365,13 @@ public class TempoPatchInfo
 
         object?[] arguments =
         [
-            .. GenerateArgumentsForPostfix<object>(null!, busNames, busValues, instance, Postfix.GetParameters(), true)
+            .. GenerateArgumentsForPostfix<object>(null!, busNames, busValues, instance, Postfix.GetParameters(), original, wasOriginalRan, true)
         ];
 
-        return (Task)Postfix.Invoke(null, arguments)!;
+        return Postfix.Invoke(null, arguments) as Task ?? throw new InvalidOperationException("Method must return a Task");
     }
 
-    private TResult GenerateResultMappedPostfixDelegate<TResult>(TResult result, object? instance, string[] busNames, object[] busValues)
+    private TResult GenerateResultMappedPostfixDelegate<TResult>(TResult result, object? instance, string[] busNames, object[] busValues, MethodBase original, bool wasOriginalRan)
     {
         if (Postfix is null)
         {
@@ -377,7 +380,7 @@ public class TempoPatchInfo
 
         object?[] arguments =
         [
-            .. GenerateArgumentsForPostfix(result, busNames, busValues, instance, Postfix.GetParameters())
+            .. GenerateArgumentsForPostfix(result, busNames, busValues, instance, Postfix.GetParameters(), original, wasOriginalRan)
         ];
 
         if (Postfix.ReturnType == typeof(void))
@@ -393,7 +396,7 @@ public class TempoPatchInfo
         return result;
     }
 
-    private async Task<TResult> GenerateTaskResultMappedPostfixDelegate<TResult>(TResult result, object? instance, string[] busNames, object[] busValues)
+    private async Task<TResult> GenerateTaskResultMappedPostfixDelegate<TResult>(TResult result, object? instance, string[] busNames, object[] busValues, MethodBase original, bool wasOriginalRan)
     {
         if (Postfix is null)
         {
@@ -402,7 +405,7 @@ public class TempoPatchInfo
 
         object?[] arguments =
         [
-            .. GenerateArgumentsForPostfix(result, busNames, busValues, instance, Postfix.GetParameters())
+            .. GenerateArgumentsForPostfix(result, busNames, busValues, instance, Postfix.GetParameters(), original, wasOriginalRan)
         ];
 
         if (Postfix.ReturnType == typeof(Task))
@@ -435,7 +438,7 @@ public class TempoPatchInfo
         return result;
     }
 
-    private List<object?> GenerateArgumentsForPostfix<T>(T result, string[] busNames, object[] busValues, object? instance, ParameterInfo[] parameters, bool isVoid = false)
+    private List<object?> GenerateArgumentsForPostfix<T>(T result, string[] busNames, object[] busValues, object? instance, ParameterInfo[] parameters, MethodBase original, bool wasOriginalRan, bool isVoid = false)
     {
         List<object?> arguments = [];
         foreach (ParameterInfo pi in parameters)
@@ -444,7 +447,7 @@ public class TempoPatchInfo
             switch (patchParameterName)
             {
                 case "__args":
-                    arguments.Add(GenerateArgumentsForPostfix(result, busNames, busValues, instance, TargetMethod.GetParameters(), isVoid).Cast<object>().ToArray());
+                    arguments.Add(GenerateArgumentsForPostfix(result, busNames, busValues, instance, TargetMethod.GetParameters(), original, wasOriginalRan, isVoid).Cast<object>().ToArray());
                     continue;
                 case "__instance":
                     arguments.Add(instance);
@@ -456,6 +459,12 @@ public class TempoPatchInfo
                     continue;
                 case "__result":
                     arguments.Add(result);
+                    continue;
+                case "__originalMethod":
+                    arguments.Add(original);
+                    continue;
+                case "__runOriginal":
+                    arguments.Add(wasOriginalRan);
                     continue;
             }
 
@@ -488,7 +497,7 @@ public class TempoPatchInfo
         return arguments;
     }
 
-    private void GenerateMappedPrefixDelegate(object? instance, string[] busNames, object[] busValues)
+    private void GenerateMappedPrefixDelegate(object? instance, string[] busNames, object?[] busValues, MethodBase original, bool willOriginalRun)
     {
         if (Prefix is null)
         {
@@ -497,29 +506,29 @@ public class TempoPatchInfo
 
         object?[] arguments =
         [
-            .. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters())
+            .. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters(), original, willOriginalRun)
         ];
 
         Prefix.Invoke(null, arguments);
         WriteBackRefs(Prefix.GetParameters(), arguments, busNames, busValues);
     }
 
-    private T GenerateMappedPrefixDelegate<T>(object? instance, string[] busNames, object[] busValues)
+    private T GenerateMappedPrefixDelegate<T>(object? instance, string[] busNames, object?[] busValues, MethodBase original, bool willOriginalRun)
     {
         if (Prefix is null)
         {
             throw new InvalidOperationException("Prefix can't be null when generating delegate");
         }
 
-        object?[] arguments = [.. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters())];
+        object?[] arguments = [.. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters(), original, willOriginalRun)];
 
-        T result = (T)Prefix.Invoke(null, arguments)! ?? throw new NoNullAllowedException("Method must return a valid type");
+        T result = (T?)Prefix.Invoke(null, arguments) ?? throw new NoNullAllowedException("Method must return a valid type");
 
         WriteBackRefs(Prefix.GetParameters(), arguments, busNames, busValues);
         return result;
     }
 
-    private async Task GenerateMappedAsyncPrefixDelegateAsync(object? instance, string[] busNames, object[] busValues)
+    private async Task GenerateMappedAsyncPrefixDelegateAsync(object? instance, string[] busNames, object?[] busValues, MethodBase original, bool willOriginalRun)
     {
         if (Prefix is null)
         {
@@ -528,23 +537,23 @@ public class TempoPatchInfo
 
         object?[] arguments =
         [
-            .. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters())
+            .. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters(), original, willOriginalRun)
         ];
 
-        await (Task)Prefix.Invoke(null, arguments)!;
+        await ((Task?)Prefix.Invoke(null, arguments) ?? throw new InvalidOperationException("Method must return an awaitable Task"));
         WriteBackRefs(Prefix.GetParameters(), arguments, busNames, busValues);
     }
 
-    private async Task<T> GenerateMappedAsyncPrefixDelegateAsync<T>(object? instance, string[] busNames, object[] busValues) where T : ITempoReturn
+    private async Task<T> GenerateMappedAsyncPrefixDelegateAsync<T>(object? instance, string[] busNames, object?[] busValues, MethodBase original, bool willOriginalRun) where T : ITempoReturn
     {
         if (Prefix is null)
         {
             throw new InvalidOperationException("Prefix can't be null when generating delegate");
         }
 
-        object?[] arguments = [.. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters())];
+        object?[] arguments = [.. GenerateArgumentsForPrefix(busNames, busValues, instance, Prefix.GetParameters(), original, willOriginalRun)];
 
-        T result = await (Task<T>)Prefix.Invoke(null, arguments)! ?? throw new NoNullAllowedException("Method must return a valid type");
+        T result = await ((Task<T>?)Prefix.Invoke(null, arguments) ?? throw new InvalidOperationException("Method must return a valid type"));
 
         WriteBackRefs(Prefix.GetParameters(), arguments, busNames, busValues);
 
@@ -553,7 +562,7 @@ public class TempoPatchInfo
 
 
     //When you come back in the future wondering why this works, we prepare the bus values inside the wrapper so there's no longer any state machine access in this method
-    private List<object?> GenerateArgumentsForPrefix(string[] busNames, object[] busValues, object? instance, ParameterInfo[] parameters)
+    private List<object?> GenerateArgumentsForPrefix(string[] busNames, object?[] busValues, object? instance, ParameterInfo[] parameters, MethodBase originalMethod, bool willRunOriginal)
     {
         List<object?> arguments = [];
         foreach (ParameterInfo pi in parameters)
@@ -562,10 +571,16 @@ public class TempoPatchInfo
             switch (patchParameterName)
             {
                 case "__args":
-                    arguments.Add(GenerateArgumentsForPrefix(busNames, busValues, instance, TargetMethod.GetParameters()).Cast<object>().ToArray());
+                    arguments.Add(GenerateArgumentsForPrefix(busNames, busValues, instance, TargetMethod.GetParameters(), originalMethod, willRunOriginal).Cast<object>().ToArray());
                     continue;
                 case "__instance":
                     arguments.Add(instance);
+                    continue;
+                case "__originalMethod":
+                    arguments.Add(originalMethod);
+                    continue;
+                case "__runOriginal":
+                    arguments.Add(willRunOriginal);
                     continue;
             }
 
@@ -598,14 +613,14 @@ public class TempoPatchInfo
         return arguments;
     }
 
-    private static void WriteBackRefs(ParameterInfo[] prefixParams, object?[] arguments, string[] busNames, object[] busValues)
+    private static void WriteBackRefs(ParameterInfo[] prefixParams, object?[] arguments, string[] busNames, object?[] busValues)
     {
         foreach ((object? value, ParameterInfo parameter) in arguments.Zip(prefixParams))
         {
             if (parameter.ParameterType.IsByRef)
             {
                 GetParameterInfo(parameter.Name!, busNames, out int indexOnBus, out string _);
-                busValues[indexOnBus] = value!;
+                busValues[indexOnBus] = value;
                 continue;
             }
 
@@ -613,7 +628,7 @@ public class TempoPatchInfo
             {
                 case ITempoRef tr:
                     GetParameterInfo(parameter.Name!, busNames, out int indexOnBus, out string _);
-                    busValues[indexOnBus] = tr.CurrentValue!;
+                    busValues[indexOnBus] = tr.CurrentValue;
                     continue;
                 case object?[] allArgs when parameter.Name == "__args":
                 {
@@ -624,7 +639,7 @@ public class TempoPatchInfo
 
                     for (int n = 0; n < busValues.Length; ++n)
                     {
-                        busValues[n] = allArgs[n]!;
+                        busValues[n] = allArgs[n];
                     }
                     continue;
                 }
@@ -650,7 +665,7 @@ public class TempoPatchInfo
         return input.Length >= 3 && input[..2] == "__" && int.TryParse(input[2..], out value);
     }
 
-    private static object[] PrepareValueBus<T>(string[] names, ref T asyncStateMachine, MethodInfo originalMethod, out object? instance) where T : IAsyncStateMachine
+    private static object?[] PrepareValueBus<T>(string[] names, ref T asyncStateMachine, MethodInfo originalMethod, out object? instance) where T : IAsyncStateMachine
     {
         //If the target method doesn't store every parameter on its state machine, we have to capture them in a prefix of the original
         //This method will both fetch those values and remove them from the relevant dictionary to avoid memory leaks
@@ -661,14 +676,15 @@ public class TempoPatchInfo
         }
 
         //If we didn't bus the values from the prefix, we'll need to load up a bus array ourselves using field access
-        object[] vals = new object[names.Length];
+        object?[] vals = new object[names.Length];
 
         for (int n = 0; n < names.Length; ++n)
         {
-            //As I'm sure you are aware, passing asyncStateMachine will result in a copy being created and members being accessed off the copy
-            //However, we have to rely on manual write backs anyways so this doesn't matter as long as there's not a performance impact
-            //...if there is, I guess we can swap this for StructFieldAccess, but that means another class / value copy and I hate that
-            vals[n] = AccessTools.DeclaredField(typeof(T), names[n]).GetValue(asyncStateMachine)!;
+            //As I'm sure you are aware, passing asyncStateMachine as will result in a copy being created and members being accessed off the copy
+            //However, we have to rely on manual write backs anyways and the copy will either be a stack allocated struct clone or a stack allocated reference to
+            //an already existing object on the heap, so this doesn't actually matter.
+            vals[n] = AccessTools.DeclaredField(typeof(T), names[n])
+                .GetValue(asyncStateMachine); 
         }
 
         FieldInfo? fieldInfo = AccessTools.GetDeclaredFields(typeof(T)).FirstOrDefault(fi => fi.Name == "<>4__this");
@@ -734,7 +750,7 @@ public class TempoPatchInfo
     private static async Task TempoReplacement(MethodInfo __originalMethod, object __instance, object[] __args)
     {
         //First we need to call the wrapper we wrote for invoking prefixes. We don't need to return the __args array since there's no state machine to perform a writeback to
-        (ITempoReturn result, object[] _) = await TempoPrefixWrapperAsync(__instance, ParameterBusSchedule[__originalMethod], __args, TempoReturn.Continue(), __originalMethod);
+        (ITempoReturn result, object?[] _) = await TempoPrefixWrapperAsync(__instance, ParameterBusSchedule[__originalMethod], __args, TempoReturn.Continue(), __originalMethod);
 
         //If this isn't a continuation, we can just exit, since we aren't supposed to invoke the original
         if (!result.IsContinuation)
@@ -761,18 +777,18 @@ public class TempoPatchInfo
         //Fun fact, instance methods are just static methods where parameter 0 is predefined as `this`, so both cases are going to be static invocations
         if (__originalMethod.IsStatic)
         {
-            await (Task)orignalMethodClone.Invoke(null, __args)!;
+            await ((Task?)orignalMethodClone.Invoke(null, __args) ?? throw new InvalidOperationException("Method must return a Task"));
         }
         else
         {
-            await (Task)orignalMethodClone.Invoke(null, [__instance, .. __args])!;
+            await ((Task?)orignalMethodClone.Invoke(null, [__instance, .. __args]) ?? throw new InvalidOperationException("Method must return a Task"));
         }
     }
 
     //And we need a copy that can handle wrapping a return value
     private static async Task<T> TempoReplacement<T>(MethodInfo __originalMethod, object __instance, object[] __args)
     {
-        (ITempoReturn result, object[] _) = await TempoPrefixWrapperAsync(__instance, ParameterBusSchedule[__originalMethod], __args, TempoReturn<T>.Continue(), __originalMethod);
+        (ITempoReturn result, object?[] _) = await TempoPrefixWrapperAsync(__instance, ParameterBusSchedule[__originalMethod], __args, TempoReturn<T>.Continue(), __originalMethod);
 
         if (!result.IsContinuation)
         {
@@ -787,10 +803,10 @@ public class TempoPatchInfo
         MethodInfo orignalMethodClone = Harmony.ReversePatch(__originalMethod, harmonyStandin);
         if (__originalMethod.IsStatic)
         {
-            return await (Task<T>)orignalMethodClone.Invoke(null, __args)!;
+            return await ((Task<T>?)orignalMethodClone.Invoke(null, __args) ?? throw new InvalidOperationException("Method must return a Task<T>"));
         }
 
-        return await (Task<T>)orignalMethodClone.Invoke(null, [__instance, .. __args])!;
+        return await ((Task<T>?)orignalMethodClone.Invoke(null, [__instance, .. __args]) ?? throw new InvalidOperationException("Method must return a Task<T>"));
     }
 
 
@@ -806,7 +822,11 @@ public class TempoPatchInfo
         yield return methodInfo.ReturnType;
         if (!methodInfo.IsStatic)
         {
-            yield return methodInfo.DeclaringType!;
+            const string error =
+                "You appear to be patching an instance method that was not declared within a class or struct, " +
+                "which shouldn't be possible according to the C# language standards. If you somehow manage to " +
+                "trigger this error, message me and we can cry together.";
+            yield return methodInfo.DeclaringType ?? throw new InvalidProgramException(error);
         }
 
         foreach (ParameterInfo pi in methodInfo.GetParameters())
@@ -816,7 +836,7 @@ public class TempoPatchInfo
     }
 
     //This function actually invokes all the prefix methods in order of priority
-    private static async Task<(ITempoReturn, object[])> TempoPrefixWrapperAsync(object? instance, string[] busNames, object[] busValues, ITempoReturn isContinue, MethodInfo originalMethod)
+    private static async Task<(ITempoReturn, object?[])> TempoPrefixWrapperAsync(object? instance, string[] busNames, object?[] busValues, ITempoReturn isContinue, MethodInfo originalMethod)
     {
         SortIfNecessary(PrefixMethods[originalMethod]);
         foreach (PrefixDelegate prefixDelegate in PrefixMethods[originalMethod].Select(ti => ti.GeneratePrefixDelegate()))
@@ -826,23 +846,29 @@ public class TempoPatchInfo
                 case TempoReturnPrefix tempoReturnPrefix:
                     if (isContinue.IsContinuation)
                     {
-                        isContinue = tempoReturnPrefix(instance, busNames, busValues);
+                        isContinue = tempoReturnPrefix(instance, busNames, busValues, originalMethod, isContinue.IsContinuation);
                     }
                     break;
                 case TempoTaskReturnPrefixAsync tempoTaskReturnPrefixAsync:
                     if (isContinue.IsContinuation)
                     {
-                        isContinue = await tempoTaskReturnPrefixAsync(instance, busNames, busValues);
+                        isContinue = await tempoTaskReturnPrefixAsync(instance, busNames, busValues, originalMethod, isContinue.IsContinuation);
                     }
                     break;
                 case TempoVoidPrefix tempoVoidPrefix:
-                    tempoVoidPrefix(instance, busNames, busValues);
+                    tempoVoidPrefix(instance, busNames, busValues, originalMethod, isContinue.IsContinuation);
                     break;
                 case TempoTaskPrefixAsync tempoTaskPrefixAsync:
-                    await tempoTaskPrefixAsync(instance, busNames, busValues);
+                    await tempoTaskPrefixAsync(instance, busNames, busValues, originalMethod, isContinue.IsContinuation);
                     break;
             }
         }
+
+        if (PostfixMethods.ContainsKey(originalMethod))
+        {
+            TempoResultLookUp[originalMethod] = isContinue;
+        }
+
         return (isContinue, busValues);
     }
 
@@ -856,11 +882,14 @@ public class TempoPatchInfo
             }
 
             patchInfos.Sort((t1, t2) => t2.TempoPatchPriority - t1.TempoPatchPriority);
+            return;
         }
     }
 
-    private static async Task TempoPostfixWrapperVoid(Task __result, object __instance, object[] __args, MethodInfo __originalMethod)
+    private static async Task TempoPostfixWrapperVoid(Task __result, object __instance, object[] __args, MethodInfo __originalMethod, bool __runOriginal)
     {
+        TempoResultLookUp.Remove(__originalMethod, out ITempoReturn? tempoReturn);
+        bool wasOriginalRan = tempoReturn?.IsContinuation ?? __runOriginal;
         SortIfNecessary(PostfixMethods[__originalMethod]);
         await __result;
         string[] names = ParameterBusSchedule[__originalMethod];
@@ -869,17 +898,19 @@ public class TempoPatchInfo
             switch (postfixDelegate)
             {
                 case TempoTaskPostfix tempoTaskPostfix:
-                    await tempoTaskPostfix(__instance, names, __args);
+                    await tempoTaskPostfix(__instance, names, __args, __originalMethod, wasOriginalRan);
                     break;
                 case TempoVoidPostfix tempoVoidPostfix:
-                    tempoVoidPostfix(__instance, names, __args);
+                    tempoVoidPostfix(__instance, names, __args, __originalMethod, wasOriginalRan);
                     break;
             }
         }
     }
 
-    private static async Task<TResult> TempoPostfixWrapperValue<TResult>(Task<TResult> __result, object __instance, object[] __args, MethodInfo __originalMethod)
+    private static async Task<TResult> TempoPostfixWrapperValue<TResult>(Task<TResult> __result, object __instance, object[] __args, MethodInfo __originalMethod, bool __runOriginal)
     {
+        TempoResultLookUp.Remove(__originalMethod, out ITempoReturn? tempoReturn);
+        bool wasOriginalRan = tempoReturn?.IsContinuation ?? __runOriginal;
         SortIfNecessary(PostfixMethods[__originalMethod]);
         TResult result = await __result;
         string[] names = ParameterBusSchedule[__originalMethod];
@@ -888,10 +919,10 @@ public class TempoPatchInfo
             switch (postfixValueDelegate)
             {
                 case TempoResultPostfix<TResult> tempoResultPostfix:
-                    result = tempoResultPostfix(result, __instance, names, __args);
+                    result = tempoResultPostfix(result, __instance, names, __args, __originalMethod, wasOriginalRan);
                     break;
                 case TempoTaskResultPostfix<TResult> tempoTaskResultPostfix:
-                    result = await tempoTaskResultPostfix(result, __instance, names, __args);
+                    result = await tempoTaskResultPostfix(result, __instance, names, __args, __originalMethod, wasOriginalRan);
                     break;
             }
         }
@@ -903,12 +934,12 @@ public class TempoPatchInfo
     {
         MethodInfo originalMethod = TargetMethodLookup[typeof(T)];
         ref int state = ref AccessTools.StructFieldRefAccess<T, int>(ref __instance, "<>1__state");
-        TaskAwaiter<(ITempoReturn, object[])> awaiter;
+        TaskAwaiter<(ITempoReturn, object?[])> awaiter;
         if (state == -1)
         {
             state = ExecutingTempoPrefixesState;
             string[] names = ParameterBusSchedule[originalMethod];
-            object[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
+            object?[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
             awaiter = TempoPrefixWrapperAsync(instance, names, values, TempoReturn.Continue(), originalMethod).GetAwaiter();
 
             if (!awaiter.IsCompleted)
@@ -929,7 +960,7 @@ public class TempoPatchInfo
             throw new Exception("Awaiter not found");
         }
 
-        (ITempoReturn result, object[] busValues) = awaiter.GetResult();
+        (ITempoReturn result, object?[] busValues) = awaiter.GetResult();
         if (!result.IsContinuation)
         {
             state = -2;
@@ -946,12 +977,12 @@ public class TempoPatchInfo
     {
         MethodInfo originalMethod = TargetMethodLookup[typeof(T)];
         ref int state = ref AccessTools.FieldRefAccess<T, int>(__instance, "<>1__state");
-        TaskAwaiter<(ITempoReturn, object[])> awaiter;
+        TaskAwaiter<(ITempoReturn, object?[])> awaiter;
         if (state == -1)
         {
             state = ExecutingTempoPrefixesState;
             string[] names = ParameterBusSchedule[originalMethod];
-            object[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
+            object?[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
             awaiter = TempoPrefixWrapperAsync(instance!, names, values, TempoReturn.Continue(), originalMethod).GetAwaiter();
 
             if (!awaiter.IsCompleted)
@@ -972,7 +1003,7 @@ public class TempoPatchInfo
             throw new Exception("Awaiter not found");
         }
 
-        (ITempoReturn result, object[] busValues) = awaiter.GetResult();
+        (ITempoReturn result, object?[] busValues) = awaiter.GetResult();
         if (!result.IsContinuation)
         {
             state = -2;
@@ -989,12 +1020,12 @@ public class TempoPatchInfo
     {
         MethodInfo originalMethod = TargetMethodLookup[typeof(TState)];
         ref int state = ref AccessTools.StructFieldRefAccess<TState, int>(ref __instance, "<>1__state");
-        TaskAwaiter<(ITempoReturn, object[])> awaiter;
+        TaskAwaiter<(ITempoReturn, object?[])> awaiter;
         if (state == -1)
         {
             state = ExecutingTempoPrefixesState;
             string[] names = ParameterBusSchedule[originalMethod];
-            object[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
+            object?[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
             awaiter = TempoPrefixWrapperAsync(instance!, names, values, TempoReturn<TReturn>.Continue(), originalMethod).GetAwaiter();
             if (!awaiter.IsCompleted)
             {
@@ -1013,7 +1044,7 @@ public class TempoPatchInfo
             throw new Exception("Awaiter not found");
         }
 
-        (ITempoReturn iResult, object[] busValues) = awaiter.GetResult();
+        (ITempoReturn iResult, object?[] busValues) = awaiter.GetResult();
         TempoReturn<TReturn> result = TempoReturn<TReturn>.FromITempoReturn(iResult);
         if (!result.IsContinuation)
         {
@@ -1031,12 +1062,12 @@ public class TempoPatchInfo
     {
         MethodInfo originalMethod = TargetMethodLookup[typeof(TState)];
         ref int state = ref AccessTools.FieldRefAccess<TState, int>(__instance, "<>1__state");
-        TaskAwaiter<(ITempoReturn, object[])> awaiter;
+        TaskAwaiter<(ITempoReturn, object?[])> awaiter;
         if (state == -1)
         {
             state = ExecutingTempoPrefixesState;
             string[] names = ParameterBusSchedule[originalMethod];
-            object[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
+            object?[] values = PrepareValueBus(names, ref __instance, originalMethod, out object? instance);
             awaiter = TempoPrefixWrapperAsync(instance, names, values, TempoReturn<TReturn>.Continue(), originalMethod).GetAwaiter();
             if (!awaiter.IsCompleted)
             {
@@ -1055,7 +1086,7 @@ public class TempoPatchInfo
             throw new Exception("Awaiter not found");
         }
 
-        (ITempoReturn iResult, object[] busValues) = awaiter.GetResult();
+        (ITempoReturn iResult, object?[] busValues) = awaiter.GetResult();
         TempoReturn<TReturn> result = TempoReturn<TReturn>.FromITempoReturn(iResult);
         if (!result.IsContinuation)
         {
@@ -1069,7 +1100,7 @@ public class TempoPatchInfo
         return true;
     }
 
-    private static void WriteBackParamsToStateMachineStruct<TState>(ref TState asyncStateMachine, object[] busValues, MethodInfo originalMethod) where TState : struct, IAsyncStateMachine
+    private static void WriteBackParamsToStateMachineStruct<TState>(ref TState asyncStateMachine, object?[] busValues, MethodInfo originalMethod) where TState : struct, IAsyncStateMachine
     {
         string[] busNames = ParameterBusSchedule[originalMethod];
         foreach (FieldInfo field in typeof(TState).GetDeclaredFields())
@@ -1088,20 +1119,21 @@ public class TempoPatchInfo
             }
             else
             {
-                ref object refToField = ref AccessTools.StructFieldRefAccess<TState, object>(ref asyncStateMachine, field);
+                ref object? refToField = ref AccessTools.StructFieldRefAccess<TState, object?>(ref asyncStateMachine, field);
                 refToField = busValues[indexOnBus];
             }
         }
     }
 
-    private static void WriteValueByRefToStruct<TState, TField>(ref TState asyncStateMachine, FieldInfo field, object value)
+    private static void WriteValueByRefToStruct<TState, TField>(ref TState asyncStateMachine, FieldInfo field, object? value)
         where TState : struct, IAsyncStateMachine where TField : struct
     {
         ref TField fieldRef = ref AccessTools.StructFieldRefAccess<TState, TField>(ref asyncStateMachine, field);
+        value ??= field.FieldType.GetDefaultValue();
         fieldRef = (TField)value;
     }
 
-    private static void WriteBackParamsToStateMachineClass<TState>(ref TState asyncStateMachine, object[] busValues, MethodInfo originalMethod) where TState : IAsyncStateMachine
+    private static void WriteBackParamsToStateMachineClass<TState>(ref TState asyncStateMachine, object?[] busValues, MethodInfo originalMethod) where TState : IAsyncStateMachine
     {
         string[] busNames = ParameterBusSchedule[originalMethod];
         foreach (FieldInfo field in typeof(TState).GetDeclaredFields())
@@ -1120,7 +1152,7 @@ public class TempoPatchInfo
             }
             else
             {
-                ref object refToField = ref AccessTools.FieldRefAccess<TState, object>(asyncStateMachine, field);
+                ref object? refToField = ref AccessTools.FieldRefAccess<TState, object?>(asyncStateMachine, field);
                 refToField = busValues[indexOnBus];
             }
         }

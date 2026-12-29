@@ -8,10 +8,10 @@ public class InjectionTests
     [Fact]
     public async Task GetInstanceWhenNotReferenced()
     {
-        PostfixTests.TestTempo.UnpatchAll();
-        PostfixTests.TestTempo.PatchType(typeof(InjectInstancePatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(InjectInstancePatch));
         await new DummyAsyncMethods().InstanceMethodWithoutThis();
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.InstanceMethodWithoutThis))]

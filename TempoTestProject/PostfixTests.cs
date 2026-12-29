@@ -6,15 +6,13 @@ namespace TempoTestProject;
 [Collection("Sequential")]
 public class PostfixTests
 {
-    internal static Tempo TestTempo { get; } = new("");
-
     [Fact]
     public async Task BrokenUpAttributesTest()
     {
-        TestTempo.UnpatchAll();
-        TestTempo.PatchType(typeof(DeconstructedPotatoPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(DeconstructedPotatoPatch));
         await Assert.ThrowsAsync<PotatoException>(async() => await DummyAsyncMethods.SimpleAsyncMethod("potato"));
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch]
@@ -38,10 +36,10 @@ public class PostfixTests
     [Fact]
     public async Task PostfixRunsTest()
     {
-        TestTempo.UnpatchAll();
-        TestTempo.PatchType(typeof(ThrowThePotatoPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(ThrowThePotatoPatch));
         await Assert.ThrowsAsync<PotatoException>(async() => await DummyAsyncMethods.SimpleAsyncMethod("potato"));
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.SimpleAsyncMethod))]
@@ -62,10 +60,10 @@ public class PostfixTests
     [Fact]
     public async Task PostfixTheTruthTest()
     {
-        TestTempo.UnpatchAll();
-        TestTempo.PatchType(typeof(ThrowPotatoAfterTruthPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(ThrowPotatoAfterTruthPatch));
         await Assert.ThrowsAsync<PotatoException>(async() => await DummyAsyncMethods.AssertTruthAfterYield(true));
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.AssertTruthAfterYield))]
@@ -84,10 +82,10 @@ public class PostfixTests
     [Fact]
     public async Task SuperPatchTest()
     {
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
         for (int n = 0; n < 10; ++n)
         {
-            TestTempo.Patch(new TempoPatchInfo(
+            Test.Tempo.Patch(new TempoPatchInfo(
                 typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.SimpleAsyncMethod)),
                 typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Prefix)),
                 typeof(SuperPatch).DeclaredMethod(nameof(SuperPatch.Postfix))
@@ -95,7 +93,7 @@ public class PostfixTests
         }
         string result = await DummyAsyncMethods.SimpleAsyncMethod("potato");
         Assert.Equal("potato", result);
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     public static class SuperPatch
@@ -124,10 +122,10 @@ public class PostfixTests
     //[InlineData(900000)]
     public async Task VerifyMethodCountForPassthroughs(int patchCount)
     {
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
         for (int n = 0; n < patchCount; ++n)
         {
-            TestTempo.Patch(new TempoPatchInfo(
+            Test.Tempo.Patch(new TempoPatchInfo(
                 typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.EchoInt)),
                 typeof(CounterPatch).DeclaredMethod(nameof(CounterPatch.Prefix)),
                 typeof(CounterPatch).DeclaredMethod(nameof(CounterPatch.Postfix))
@@ -136,7 +134,7 @@ public class PostfixTests
 
         int result = await DummyAsyncMethods.EchoInt(0);
         Assert.Equal(2 * patchCount, result);
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     public static class CounterPatch
@@ -167,10 +165,10 @@ public class PostfixTests
     //[InlineData(900000)]
     public async Task VerifyMethodCountForTempoReturn(int patchCount)
     {
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
         for (int n = 0; n < patchCount; ++n)
         {
-            TestTempo.Patch(new TempoPatchInfo(
+            Test.Tempo.Patch(new TempoPatchInfo(
                 typeof(DummyAsyncMethods).DeclaredMethod(nameof(DummyAsyncMethods.EchoInt)),
                 typeof(CounterReturnPatch).DeclaredMethod(nameof(CounterReturnPatch.Prefix)),
                 typeof(CounterReturnPatch).DeclaredMethod(nameof(CounterReturnPatch.Postfix))
@@ -186,7 +184,7 @@ public class PostfixTests
         {
             Assert.Equal(1 + patchCount, result);
         }
-        TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     public static class CounterReturnPatch

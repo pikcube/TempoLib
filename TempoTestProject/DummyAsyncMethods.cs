@@ -1,7 +1,15 @@
-﻿namespace TempoTestProject;
+﻿using System.Reflection;
+
+namespace TempoTestProject;
 
 public class DummyAsyncMethods
 {
+    public static async Task<MethodBase> EchoInput(MethodBase method)
+    {
+        await Task.Yield();
+        return method;
+    }
+
     public static async Task<string> SimpleAsyncMethod(string input)
     {
         await Task.Yield();

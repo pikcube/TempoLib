@@ -10,13 +10,13 @@ public class RefTests
     [Fact]
     public async Task SimpleAsyncRefMod()
     {
-        PostfixTests.TestTempo.UnpatchAll();
-        PostfixTests.TestTempo.PatchType(typeof(SimpleAsyncPrefix));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(SimpleAsyncPrefix));
         const string input = "potato";
         string output = await DummyAsyncMethods.SimpleAsyncMethod(input);
         string expectedOutput = input.ToUpperInvariant();
         Assert.Equal(expectedOutput, output);
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
 
@@ -40,13 +40,13 @@ public class RefTests
     [Fact]
     public async Task SyncAsyncRefMod()
     {
-        PostfixTests.TestTempo.UnpatchAll();
-        PostfixTests.TestTempo.PatchType(typeof(SyncAsyncPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(SyncAsyncPatch));
         const string input = "potato";
         string output = await DummyAsyncMethods.SyncAsyncMethod(input);
         string expectedOutput = input.ToUpperInvariant();
         Assert.Equal(expectedOutput, output);
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.SyncAsyncMethod))]
@@ -69,13 +69,13 @@ public class RefTests
     [Fact]
     public async Task FakeAsyncRefMod()
     {
-        PostfixTests.TestTempo.UnpatchAll();
-        PostfixTests.TestTempo.PatchType(typeof(TaskReturnPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(TaskReturnPatch));
         const string input = "potato";
         string output = await DummyAsyncMethods.TaskReturningMethod(input);
         string expectedOutput = input.ToUpperInvariant();
         Assert.Equal(expectedOutput, output);
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.TaskReturningMethod))]
@@ -99,10 +99,10 @@ public class RefTests
     [Fact]
     public async Task SimpleModifyTruthRef()
     {
-        PostfixTests.TestTempo.UnpatchAll();
-        PostfixTests.TestTempo.PatchType(typeof(TruthPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(TruthPatch));
         await DummyAsyncMethods.AssertTruth(false);
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.AssertTruth))]
@@ -118,10 +118,10 @@ public class RefTests
     [Fact]
     public async Task SimpleModifyTruthAfterYeild()
     {
-        PostfixTests.TestTempo.UnpatchAll();
-        PostfixTests.TestTempo.PatchType(typeof(TruthYieldPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(TruthYieldPatch));
         await DummyAsyncMethods.AssertTruthAfterYield(false);
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.AssertTruthAfterYield))]
@@ -137,10 +137,10 @@ public class RefTests
     [Fact]
     public async Task FakeTruthModify()
     {
-        PostfixTests.TestTempo.UnpatchAll();
-        PostfixTests.TestTempo.PatchType(typeof(FakeTruthModifyPatch));
+        Test.Tempo.UnpatchAll();
+        Test.Tempo.PatchType(typeof(FakeTruthModifyPatch));
         await DummyAsyncMethods.AssertTurthInFakeAsync(false);
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
     [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.AssertTurthInFakeAsync))]

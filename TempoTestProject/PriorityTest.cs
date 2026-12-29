@@ -14,19 +14,21 @@ public class PriorityTest
         typeof(PriorityPatch400), typeof(PriorityPatch400), typeof(PriorityPatch800), typeof(PriorityPatch800))]
     public async Task TestingPatchPriority(params Type[] types)
     {
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
         foreach (Type type in types)
         {
-            PostfixTests.TestTempo.PatchType(type);
+            Test.Tempo.PatchType(type);
         }
         await DummyAsyncMethods.EchoInt(int.MaxValue);
-        PostfixTests.TestTempo.UnpatchAll();
+        Test.Tempo.UnpatchAll();
     }
 
-    [TempoPriority(800)]
-    [TempoPatch(typeof(DummyAsyncMethods), nameof(DummyAsyncMethods.EchoInt))]
+    [TempoPriority(500)] //Ignored over more specific attribute
+    [TempoPatch(typeof(DummyAsyncMethods))]
     public static class PriorityPatch800
     {
+        [TempoPriority(800)]
+        [TempoPatch(nameof(DummyAsyncMethods.EchoInt))]
         public static void Prefix(ref int value)
         {
             Assert.True(value >= 800);

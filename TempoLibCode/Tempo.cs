@@ -118,12 +118,9 @@ public class Tempo
             if (method.Name is "Prefix" or "PrefixAsync" ||
                 method.GetCustomAttribute<TempoAsyncPrefixAttribute>() is not null)
             {
-                TempoPatchAttribute attribute = TempoPatchAttribute.Combine([..method.GetCustomAttributes<TempoPatchAttribute>(),
-                    ..type.GetCustomAttributes<TempoPatchAttribute>()]);
+                TempoPatchAttribute attribute = TempoPatchAttribute.Combine(Find<TempoPatchAttribute>(method));
 
-                TempoPriorityAttribute priorityAttribute = method.GetCustomAttribute<TempoPriorityAttribute>() ??
-                                                            type.GetCustomAttribute<TempoPriorityAttribute>() ??
-                                                            new TempoPriorityAttribute();
+                TempoPriorityAttribute priorityAttribute = Find<TempoPriorityAttribute>(method).FirstOrDefault() ?? new TempoPriorityAttribute();
 
                 if (attribute.TargetType is not null && attribute.MethodName is not null)
                 {
@@ -148,12 +145,9 @@ public class Tempo
             else if (method.Name is "Postfix" or "PostfixAsync" ||
                      method.GetCustomAttribute<TempoAsyncPostfixAttribute>() is not null)
             {
-                TempoPatchAttribute attribute = TempoPatchAttribute.Combine([..method.GetCustomAttributes<TempoPatchAttribute>(),
-                    ..type.GetCustomAttributes<TempoPatchAttribute>()]);
+                TempoPatchAttribute attribute = TempoPatchAttribute.Combine(Find<TempoPatchAttribute>(method));
 
-                TempoPriorityAttribute priorityAttribute = method.GetCustomAttribute<TempoPriorityAttribute>() ??
-                                                           type.GetCustomAttribute<TempoPriorityAttribute>() ??
-                                                           new TempoPriorityAttribute();
+                TempoPriorityAttribute priorityAttribute = Find<TempoPriorityAttribute>(method).FirstOrDefault() ?? new TempoPriorityAttribute();
 
                 if (attribute.TargetType is not null && attribute.MethodName is not null)
                 {
@@ -176,6 +170,20 @@ public class Tempo
                 }
             }
         }
+    }
+
+    private static IEnumerable<T> Find<T>(MethodBase method) where T : Attribute
+    {
+        return method.DeclaringType is null
+            ? method.GetCustomAttributes<T>()
+            : [.. method.GetCustomAttributes<T>(), .. Find<T>(method.DeclaringType)];
+    }
+
+    private static IEnumerable<T> Find<T>(Type type) where T : Attribute
+    {
+        return type.DeclaringType is null
+            ? type.GetCustomAttributes<T>()
+            : [.. type.GetCustomAttributes<T>(), .. Find<T>(type.DeclaringType)];
     }
 
     private static TempoPatchInfo GeneratePrefixInfo(Type type, MethodInfo method, MethodInfo patchMethod, int priority)
