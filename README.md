@@ -32,7 +32,22 @@ public class MindRotPatch() : CustomSingletonModel(HookType.Combat)
 }
 ```
 
-If your mod already calls `Harmony.PatchAll`, then Tempo will handle applying patches automatically. Otherwise you can either call `Tempo.PatchAll(assembly)` or `TempoPatch(type)`.
+To apply your patches, you can create an instance of Tempo and call `PatchAll`.
+
+```cs
+    public static void Initialize()
+    {
+        //Harmony initalization you probably already have
+        Harmony harmony = new(ModId);
+        harmony.PatchAll();
+
+        //Tempo initializtion you need to add
+        Tempo tempo = new(ModId);
+        tempo.PatchAll();
+    }
+```
+
+You can also use `PatchType` and `Patch` to apply patches more manually.
 
 Tempo can only target methods that return either a `Task` or a `Task<T>`. Other return types are not supported at this time.
 
@@ -41,6 +56,8 @@ Tempo patches classes must be placed on a class, and patch methods must be stati
 Patch methods must be static, arguments can be injected by either matching their name, using the name `__X` where X is the 0 based positional index, or by using `object[] __args[]` to get all arguments directly.
 
 You may also inject `__instance` to get the current value of `this` for the executing function, and in postfixes only you can inject `__result` to get the _unwrapped_ return value (no `await __result` required).
+
+Tempo also supports injecting `__originalMethod` and `__runOriginal`, which function the way they do in Harmony.
 
 ### Prefix Methods
 

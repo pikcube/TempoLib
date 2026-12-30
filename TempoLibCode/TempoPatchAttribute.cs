@@ -1,4 +1,5 @@
-﻿using JetBrains.Annotations;
+﻿using HarmonyLib;
+using JetBrains.Annotations;
 
 namespace TempoLib;
 
@@ -112,8 +113,8 @@ public class TempoAsyncPostfixAttribute : Attribute
 /// Defines the reletive priority that a patch should run in (higher is sooner).
 /// </summary>
 /// <param name="priority">The priority of the patch.</param>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Delegate | AttributeTargets.Method)]
-public class TempoPriorityAttribute(int priority = HarmonyLib.Priority.Normal) : Attribute
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Method)]
+public class TempoPriorityAttribute(int priority = Priority.Normal) : Attribute
 {
-    internal int TempoPriorityValue = priority;
+    internal readonly int TempoPriorityValue = priority;
 }

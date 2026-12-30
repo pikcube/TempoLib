@@ -839,7 +839,7 @@ public class TempoPatchInfo
     private static async Task<(ITempoReturn, object?[])> TempoPrefixWrapperAsync(object? instance, string[] busNames, object?[] busValues, ITempoReturn isContinue, MethodInfo originalMethod)
     {
         SortIfNecessary(PrefixMethods[originalMethod]);
-        foreach (PrefixDelegate prefixDelegate in PrefixMethods[originalMethod].Select(ti => ti.GeneratePrefixDelegate()))
+        foreach (PrefixDelegate prefixDelegate in PrefixMethods[originalMethod].Select(ti => ti.GeneratePrefixDelegate()).ToList())
         {
             switch (prefixDelegate)
             {
@@ -888,12 +888,12 @@ public class TempoPatchInfo
 
     private static async Task TempoPostfixWrapperVoid(Task __result, object __instance, object[] __args, MethodInfo __originalMethod, bool __runOriginal)
     {
-        TempoResultLookUp.Remove(__originalMethod, out ITempoReturn? tempoReturn);
-        bool wasOriginalRan = tempoReturn?.IsContinuation ?? __runOriginal;
         SortIfNecessary(PostfixMethods[__originalMethod]);
         await __result;
+        TempoResultLookUp.Remove(__originalMethod, out ITempoReturn? tempoReturn);
+        bool wasOriginalRan = tempoReturn?.IsContinuation ?? __runOriginal;
         string[] names = ParameterBusSchedule[__originalMethod];
-        foreach (PostfixVoidDelegate postfixDelegate in PostfixMethods[__originalMethod].Select(ti => ti.GeneratePostfixVoidDelegate()))
+        foreach (PostfixVoidDelegate postfixDelegate in PostfixMethods[__originalMethod].Select(ti => ti.GeneratePostfixVoidDelegate()).ToList())
         {
             switch (postfixDelegate)
             {
@@ -908,13 +908,13 @@ public class TempoPatchInfo
     }
 
     private static async Task<TResult> TempoPostfixWrapperValue<TResult>(Task<TResult> __result, object __instance, object[] __args, MethodInfo __originalMethod, bool __runOriginal)
-    {
-        TempoResultLookUp.Remove(__originalMethod, out ITempoReturn? tempoReturn);
-        bool wasOriginalRan = tempoReturn?.IsContinuation ?? __runOriginal;
+    { 
         SortIfNecessary(PostfixMethods[__originalMethod]);
         TResult result = await __result;
+        TempoResultLookUp.Remove(__originalMethod, out ITempoReturn? tempoReturn);
+        bool wasOriginalRan = tempoReturn?.IsContinuation ?? __runOriginal;
         string[] names = ParameterBusSchedule[__originalMethod];
-        foreach (PostfixValueDelegate<TResult> postfixValueDelegate in PostfixMethods[__originalMethod].Select(ti => ti.GeneratePostfixValueDelegate<TResult>()))
+        foreach (PostfixValueDelegate<TResult> postfixValueDelegate in PostfixMethods[__originalMethod].Select(ti => ti.GeneratePostfixValueDelegate<TResult>()).ToList())
         {
             switch (postfixValueDelegate)
             {
