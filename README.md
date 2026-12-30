@@ -10,6 +10,10 @@ There exists a workaround for postfixes, where you inject the `__result`, await 
 
 Tempo does await patch methods, allowing for modders to write async patch methods like they would any other patch method, while Tempo handles making sure all those calls get awaited and executed at the right time.
 
+### Setting up Tempo
+
+
+
 ### How to use Tempo
 
 Creating a tempo patch is very similar to creating a harmony patch, just using slightly different annotations.
