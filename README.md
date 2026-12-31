@@ -21,7 +21,7 @@ To use Tempo, you'll need to add Tempo as a dependency for your mod. You can do 
     }
 ```
 
-You can find Tempo in the Steam Workshop at this link. https://steamcommunity.com/sharedfiles/filedetails/?id=3854502563.
+You can find Tempo in the Steam Workshop at this link. https://steamcommunity.com/sharedfiles/filedetails/?id=3854502563. Shout out to Byrd for the logo.
 
 ### How to use Tempo
 
