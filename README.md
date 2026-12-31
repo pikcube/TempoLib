@@ -12,7 +12,16 @@ Tempo does await patch methods, allowing for modders to write async patch method
 
 ### Setting up Tempo
 
+To use Tempo, you'll need to add Tempo as a dependency for your mod. You can do this by subscribing to `Pikcube.TempoLib` on NuGet, and adding a dependency reference to your mod's manifest.
 
+```json
+    {
+      "id": "TempoLib",
+      "min_version": "v1.0.0"
+    }
+```
+
+You can find Tempo in the Steam Workshop at this link. https://steamcommunity.com/sharedfiles/filedetails/?id=3854502563.
 
 ### How to use Tempo
 
